@@ -58,6 +58,16 @@ main{width:100%;max-width:760px;margin:0 auto;overflow-x:hidden;padding:calc(env
 .hero-grid b{display:block;font-size:1.25rem}
 .section-title{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin:22px 4px 10px}
 .section-title h2{font-size:1.12rem;margin:0}.section-title span{color:var(--muted);font-size:.88rem}
+.collapse-head{width:100%;border:0;background:transparent;padding:0;text-align:left;display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:44px}
+.collapse-head .collapse-meta{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:.88rem;white-space:nowrap}
+.chevron{display:inline-block;font-size:1.25rem;line-height:1;transition:transform .2s ease}
+.collapse-head[aria-expanded="false"] .chevron{transform:rotate(-90deg)}
+.collapse-panel{overflow:hidden;transition:opacity .18s ease}
+.collapse-panel[hidden]{display:none}
+.batch-delete{width:100%;margin:0 0 14px;background:rgba(217,45,32,.10)}
+.batch-delete:disabled{opacity:.42;cursor:not-allowed}
+.export-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+.export-actions .btn{width:100%}
 .group-row,.setting-row{display:flex;justify-content:space-between;align-items:center;gap:14px;padding:13px 0;border-bottom:1px solid var(--line)}
 .group-row:last-child,.setting-row:last-child{border-bottom:0}
 .group-name{font-weight:700;font-size:1.05rem}.group-sub{color:var(--muted);font-size:.9rem;margin-top:2px}
@@ -149,8 +159,13 @@ textarea:focus,.search:focus,select:focus,input:focus{outline:2px solid var(--ac
       </div>
     </div>
 
-    <div class="section-title"><h2>按面额统计</h2><span>未提取 / 已提取</span></div>
-    <div class="card" id="groupList"></div>
+    <div class="section-title">
+      <button class="collapse-head" id="groupToggle" type="button" aria-expanded="true" aria-controls="groupPanel">
+        <h2>按面额统计</h2>
+        <span class="collapse-meta"><span id="groupSummary">未提取 / 已提取</span><span id="groupToggleLabel">收起</span><span class="chevron" aria-hidden="true">⌄</span></span>
+      </button>
+    </div>
+    <div class="collapse-panel" id="groupPanel"><div class="card" id="groupList"></div></div>
 
     <div class="section-title"><h2>库存明细</h2><span id="listCount"></span></div>
     <input class="search" id="searchInput" type="search" placeholder="搜索卡号或卡密" autocomplete="off">
@@ -163,6 +178,7 @@ textarea:focus,.search:focus,select:focus,input:focus{outline:2px solid var(--ac
       <label for="denomFilter">面额</label>
       <select id="denomFilter"></select>
     </div>
+    <button class="btn danger batch-delete" id="deleteExtractedBtn" type="button" disabled>批量删除已提取（0 张）</button>
     <div id="cardList"></div>
   </section>
 
@@ -202,6 +218,21 @@ textarea:focus,.search:focus,select:focus,input:focus{outline:2px solid var(--ac
   <section class="page" id="page-settings">
     <div class="section-title" style="margin-top:4px"><h2>库存</h2></div>
     <div class="card" id="settingsStats"></div>
+
+    <div class="section-title"><h2>导出表格 / 文本</h2></div>
+    <div class="card">
+      <p class="hint" style="margin-top:0">选择导出范围后，可导出 Excel（.xlsx）或 TXT。导出文件包含明文卡号和卡密，请妥善保存，不要发到公开渠道。</p>
+      <div class="segmented" id="exportScopeSeg" aria-label="导出范围">
+        <button type="button" data-export-scope="all" class="on">全部</button>
+        <button type="button" data-export-scope="available">未提取</button>
+        <button type="button" data-export-scope="extracted">已提取</button>
+      </div>
+      <div class="export-actions">
+        <button class="btn accent-soft" id="exportExcelBtn" type="button">导出 Excel</button>
+        <button class="btn" id="exportTxtBtn" type="button">导出 TXT</button>
+      </div>
+      <p class="hint">Excel 中卡号、卡密按文本保存，保留开头 0；列为卡号、卡密、面额、状态、导入时间、提取时间。</p>
+    </div>
 
     <div class="section-title"><h2>备份</h2></div>
     <div class="card">
@@ -304,13 +335,33 @@ textarea:focus,.search:focus,select:focus,input:focus{outline:2px solid var(--ac
 <script>
 "use strict";
 var STORAGE_KEY = "maoxiang_inventory_v1";
+var UI_STORAGE_KEY = "maoxiang_ui_v1";
 var PRESETS = [30, 50, 100, 200, 300, 500];
 var state = { cards: [], nextSeq: 1 };
 var ui = {
   tab: "inventory", statusFilter: "all", denomFilter: "all", search: "",
   qty: 1, extractDenom: "all", batchDenom: null, batchDenomTouched: false,
-  editCardId: null, editDenom: null, lastExtracted: [], pendingBackup: null, confirmAction: null
+  editCardId: null, editDenom: null, lastExtracted: [], pendingBackup: null, confirmAction: null,
+  groupExpanded: true, exportScope: "all"
 };
+function loadUiPrefs(){
+  try{
+    var raw = localStorage.getItem(UI_STORAGE_KEY);
+    if (!raw) return;
+    var prefs = JSON.parse(raw);
+    if (prefs && typeof prefs.groupExpanded === "boolean") ui.groupExpanded = prefs.groupExpanded;
+  }catch(e){ /* 界面偏好损坏时使用默认展开 */ }
+}
+function saveUiPrefs(){
+  try{ localStorage.setItem(UI_STORAGE_KEY, JSON.stringify({ groupExpanded: ui.groupExpanded })); }catch(e){}
+}
+function applyGroupExpanded(){
+  var toggle = $("groupToggle"), panel = $("groupPanel");
+  if (!toggle || !panel) return;
+  toggle.setAttribute("aria-expanded", ui.groupExpanded ? "true" : "false");
+  $("groupToggleLabel").textContent = ui.groupExpanded ? "收起" : "展开";
+  panel.hidden = !ui.groupExpanded;
+}
 
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s).replace(/[&<>"']/g, function(c){
@@ -382,6 +433,14 @@ function renderStats(){
       '<div class="group-sub">未提取 ' + g.available + ' 张 · 已提取 ' + g.extracted + ' 张</div></div>' +
       '<div class="group-money">' + money(g.availableMoney) + '<div class="group-sub">全部 ' + money(g.allMoney) + '</div></div></div>';
   }).join("") : '<div class="empty">还没有库存，去「导入」页粘贴卡号卡密添加第一批卡。</div>';
+  $("groupSummary").textContent = gs.length ? gs.length + " 种面额 · 未提取 / 已提取" : "暂无库存";
+  applyGroupExpanded();
+  var extractedMoney = extracted.reduce(function(sum,c){ return sum + (c.denom || 0); }, 0);
+  var deleteBtn = $("deleteExtractedBtn");
+  deleteBtn.disabled = !extracted.length;
+  deleteBtn.textContent = extracted.length
+    ? "批量删除已提取（" + extracted.length + " 张 · " + money(extractedMoney) + "）"
+    : "批量删除已提取（0 张）";
   $("settingsStats").innerHTML =
     '<div class="setting-row"><span>库存总数</span><b>' + state.cards.length + ' 张</b></div>' +
     '<div class="setting-row"><span>未提取</span><b>' + avail.length + ' 张 · ' + money(availMoney) + '</b></div>' +
@@ -581,6 +640,207 @@ function renderImport(){
   $("importBtn").textContent = r.valid.length ? "导入 " + r.valid.length + " 张到库存" : "没有可导入的卡";
 }
 
+/* 可测试的纯函数：批量删除、导出范围、TXT 与 XLSX 生成 */
+function removeExtractedCards(cards){
+  var remaining = [], removed = [];
+  cards.forEach(function(c){ (c.status === "extracted" ? removed : remaining).push(c); });
+  return { remaining: remaining, removed: removed };
+}
+function filterCardsByScope(cards, scope){
+  if (scope === "available" || scope === "extracted"){
+    return cards.filter(function(c){ return c.status === scope; });
+  }
+  return cards.slice();
+}
+function exportScopeLabel(scope){
+  return scope === "available" ? "未提取" : scope === "extracted" ? "已提取" : "全部";
+}
+function formatExportDateTime(value){
+  if (!value) return "";
+  var d = new Date(value);
+  if (isNaN(d.getTime())) return String(value);
+  function pad(n){ return String(n).padStart(2, "0"); }
+  return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()) + " " +
+    pad(d.getHours()) + ":" + pad(d.getMinutes()) + ":" + pad(d.getSeconds());
+}
+function exportFileDate(date){
+  var d = date || new Date();
+  function pad(n){ return String(n).padStart(2, "0"); }
+  return d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate());
+}
+function buildTxtExport(cards){
+  var lines = ["卡号\t卡密\t面额\t状态\t导入时间\t提取时间"];
+  cards.forEach(function(c){
+    lines.push([
+      String(c.number == null ? "" : c.number),
+      String(c.password == null ? "" : c.password),
+      c.denom == null ? "未设面额" : String(c.denom),
+      c.status === "extracted" ? "已提取" : "未提取",
+      formatExportDateTime(c.createdAt),
+      formatExportDateTime(c.extractedAt)
+    ].join("\t"));
+  });
+  return "\ufeff" + lines.join("\r\n") + "\r\n";
+}
+function xmlEscape(value){
+  return String(value == null ? "" : value)
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g, "")
+    .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;").replace(/'/g, "&apos;");
+}
+function xlsxColumnName(index){
+  var name = "", n = index + 1;
+  while (n > 0){ var rem = (n - 1) % 26; name = String.fromCharCode(65 + rem) + name; n = Math.floor((n - 1) / 26); }
+  return name;
+}
+function buildSheetXml(cards){
+  var headers = ["卡号", "卡密", "面额", "状态", "导入时间", "提取时间"];
+  var widths = [24, 18, 12, 12, 21, 21];
+  var rows = [];
+  function textCell(col, row, value, style){
+    return '<c r="' + xlsxColumnName(col) + row + '" t="inlineStr"' + (style ? ' s="' + style + '"' : "") +
+      '><is><t xml:space="preserve">' + xmlEscape(value) + '</t></is></c>';
+  }
+  rows.push('<row r="1">' + headers.map(function(h, i){ return textCell(i, 1, h, 1); }).join("") + '</row>');
+  cards.forEach(function(c, i){
+    var r = i + 2;
+    var denomCell = c.denom == null
+      ? textCell(2, r, "未设面额", 2)
+      : '<c r="C' + r + '" s="3"><v>' + Number(c.denom) + '</v></c>';
+    rows.push('<row r="' + r + '">' +
+      textCell(0, r, c.number, 2) +
+      textCell(1, r, c.password, 2) +
+      denomCell +
+      textCell(3, r, c.status === "extracted" ? "已提取" : "未提取", 2) +
+      textCell(4, r, formatExportDateTime(c.createdAt), 2) +
+      textCell(5, r, formatExportDateTime(c.extractedAt), 2) +
+      '</row>');
+  });
+  var lastRow = cards.length + 1;
+  return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+    '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
+    '<dimension ref="A1:F' + lastRow + '"/>' +
+    '<sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>' +
+    '<sheetFormatPr defaultRowHeight="18"/>' +
+    '<cols>' + widths.map(function(w, i){ return '<col min="' + (i + 1) + '" max="' + (i + 1) + '" width="' + w + '" customWidth="1"/>'; }).join("") + '</cols>' +
+    '<sheetData>' + rows.join("") + '</sheetData>' +
+    '<autoFilter ref="A1:F' + lastRow + '"/>' +
+    '</worksheet>';
+}
+var CRC_TABLE = null;
+function crc32(bytes){
+  if (!CRC_TABLE){
+    CRC_TABLE = [];
+    for (var n = 0; n < 256; n++){
+      var c = n;
+      for (var k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+      CRC_TABLE[n] = c >>> 0;
+    }
+  }
+  var crc = 0xFFFFFFFF;
+  for (var i = 0; i < bytes.length; i++) crc = CRC_TABLE[(crc ^ bytes[i]) & 0xFF] ^ (crc >>> 8);
+  return (crc ^ 0xFFFFFFFF) >>> 0;
+}
+function utf8Bytes(text){
+  if (typeof TextEncoder !== "undefined") return new TextEncoder().encode(text);
+  var encoded = unescape(encodeURIComponent(text)), bytes = new Uint8Array(encoded.length);
+  for (var i = 0; i < encoded.length; i++) bytes[i] = encoded.charCodeAt(i);
+  return bytes;
+}
+function buildStoredZip(files){
+  var chunks = [], central = [], offset = 0;
+  function u16(v){ return [v & 255, (v >>> 8) & 255]; }
+  function u32(v){ return [v & 255, (v >>> 8) & 255, (v >>> 16) & 255, (v >>> 24) & 255]; }
+  files.forEach(function(file){
+    var name = utf8Bytes(file.name), data = typeof file.data === "string" ? utf8Bytes(file.data) : file.data;
+    var crc = crc32(data);
+    var local = new Uint8Array([].concat(u32(0x04034b50), u16(20), u16(0x0800), u16(0), u16(0), u16(0),
+      u32(crc), u32(data.length), u32(data.length), u16(name.length), u16(0)));
+    chunks.push(local, name, data);
+    var cen = new Uint8Array([].concat(u32(0x02014b50), u16(20), u16(20), u16(0x0800), u16(0), u16(0), u16(0),
+      u32(crc), u32(data.length), u32(data.length), u16(name.length), u16(0), u16(0), u16(0), u16(0),
+      u32(0), u32(offset)));
+    central.push(cen, name);
+    offset += local.length + name.length + data.length;
+  });
+  var centralSize = central.reduce(function(sum, part){ return sum + part.length; }, 0);
+  var end = new Uint8Array([].concat(u32(0x06054b50), u16(0), u16(0), u16(files.length), u16(files.length),
+    u32(centralSize), u32(offset), u16(0)));
+  var all = chunks.concat(central, [end]);
+  var total = all.reduce(function(sum, part){ return sum + part.length; }, 0);
+  var out = new Uint8Array(total), pos = 0;
+  all.forEach(function(part){ out.set(part, pos); pos += part.length; });
+  return out;
+}
+function buildXlsxBytes(cards){
+  var contentTypes = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+    '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">' +
+    '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>' +
+    '<Default Extension="xml" ContentType="application/xml"/>' +
+    '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>' +
+    '<Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>' +
+    '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>' +
+    '</Types>';
+  var rels = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+    '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+    '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>' +
+    '</Relationships>';
+  var workbook = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+    '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" ' +
+    'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">' +
+    '<sheets><sheet name="猫享卡库存" sheetId="1" r:id="rId1"/></sheets></workbook>';
+  var workbookRels = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+    '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+    '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>' +
+    '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>' +
+    '</Relationships>';
+  var styles = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+    '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
+    '<numFmts count="1"><numFmt numFmtId="164" formatCode="0.00"/></numFmts>' +
+    '<fonts count="2"><font><sz val="11"/><name val="Calibri"/></font>' +
+    '<font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font></fonts>' +
+    '<fills count="3"><fill><patternFill patternType="none"/></fill>' +
+    '<fill><patternFill patternType="gray125"/></fill>' +
+    '<fill><patternFill patternType="solid"><fgColor rgb="FFF26A1B"/><bgColor indexed="64"/></patternFill></fill></fills>' +
+    '<borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>' +
+    '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>' +
+    '<cellXfs count="4">' +
+    '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>' +
+    '<xf numFmtId="49" fontId="1" fillId="2" borderId="0" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1"/>' +
+    '<xf numFmtId="49" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>' +
+    '<xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>' +
+    '</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
+  return buildStoredZip([
+    { name: "[Content_Types].xml", data: contentTypes },
+    { name: "_rels/.rels", data: rels },
+    { name: "xl/workbook.xml", data: workbook },
+    { name: "xl/_rels/workbook.xml.rels", data: workbookRels },
+    { name: "xl/styles.xml", data: styles },
+    { name: "xl/worksheets/sheet1.xml", data: buildSheetXml(cards) }
+  ]);
+}
+function downloadBlob(blob, filename){
+  var a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = filename;
+  document.body.appendChild(a); a.click(); document.body.removeChild(a);
+  setTimeout(function(){ URL.revokeObjectURL(a.href); }, 4000);
+}
+function exportInventory(format){
+  var cards = filterCardsByScope(sortedCards(), ui.exportScope);
+  var label = exportScopeLabel(ui.exportScope);
+  if (!cards.length){ toast("没有" + label + "卡可导出"); return; }
+  var filename = "猫享卡库存-" + label + "-" + exportFileDate() + "." + format;
+  if (format === "xlsx"){
+    downloadBlob(new Blob([buildXlsxBytes(cards)], {
+      type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+    }), filename);
+  } else {
+    downloadBlob(new Blob([buildTxtExport(cards)], { type: "text/plain;charset=utf-8" }), filename);
+  }
+  toast("已导出 " + cards.length + " 张，请妥善保存");
+}
+
 function renderAll(){ renderStats(); renderList(); renderExtract(); renderImport(); }
 
 function openSheet(id){ $(id).classList.add("open"); }
@@ -656,6 +916,27 @@ $("statusSeg").addEventListener("click", function(e){
   ui.statusFilter = b.dataset.status; renderStats(); renderList();
 });
 $("denomFilter").addEventListener("change", function(e){ ui.denomFilter = e.target.value; renderList(); });
+$("groupToggle").addEventListener("click", function(){
+  ui.groupExpanded = !ui.groupExpanded;
+  saveUiPrefs();
+  applyGroupExpanded();
+});
+$("deleteExtractedBtn").addEventListener("click", function(){
+  var result = removeExtractedCards(state.cards);
+  if (!result.removed.length){ toast("没有已提取卡可删除"); renderAll(); return; }
+  var total = result.removed.reduce(function(sum,c){ return sum + (c.denom || 0); }, 0);
+  askConfirm("批量删除已提取卡？",
+    "将删除 " + result.removed.length + " 张已提取卡（总面值 " + money(total) + "）。未提取卡不受影响。删除后不能恢复，建议先在「设置」导出备份或表格。",
+    function(){
+      var fresh = removeExtractedCards(state.cards);
+      if (!fresh.removed.length){ toast("没有已提取卡可删除"); renderAll(); return; }
+      var before = state.cards;
+      state.cards = fresh.remaining;
+      if (!save()){ state.cards = before; renderAll(); return; }
+      toast("已删除 " + fresh.removed.length + " 张已提取卡");
+      renderAll();
+    }, "确认删除");
+});
 $("cardList").addEventListener("click", function(e){
   var b = e.target.closest("[data-action]"); if (!b) return;
   var card = findCard(b.dataset.id); if (!card) return;
@@ -763,6 +1044,17 @@ $("importBtn").addEventListener("click", function(){
   renderAll();
 });
 
+/* 设置：导出 Excel / TXT */
+$("exportScopeSeg").addEventListener("click", function(e){
+  var b = e.target.closest("[data-export-scope]"); if (!b) return;
+  ui.exportScope = b.dataset.exportScope;
+  Array.prototype.forEach.call($("exportScopeSeg").children, function(btn){
+    btn.classList.toggle("on", btn.dataset.exportScope === ui.exportScope);
+  });
+});
+$("exportExcelBtn").addEventListener("click", function(){ exportInventory("xlsx"); });
+$("exportTxtBtn").addEventListener("click", function(){ exportInventory("txt"); });
+
 /* 设置：备份 */
 $("exportBtn").addEventListener("click", function(){
   var payload = { app: "maoxiang-inventory", version: 1, exportedAt: new Date().toISOString(),
@@ -770,12 +1062,8 @@ $("exportBtn").addEventListener("click", function(){
       return { number: c.number, password: c.password, denom: c.denom, status: c.status,
         seq: c.seq, createdAt: c.createdAt, extractedAt: c.extractedAt };
     }) };
-  var blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
-  var a = document.createElement("a");
-  a.href = URL.createObjectURL(blob);
-  a.download = "maoxiang-backup-" + new Date().toISOString().slice(0, 10) + ".json";
-  document.body.appendChild(a); a.click(); document.body.removeChild(a);
-  setTimeout(function(){ URL.revokeObjectURL(a.href); }, 4000);
+  downloadBlob(new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" }),
+    "maoxiang-backup-" + new Date().toISOString().slice(0, 10) + ".json");
   toast("备份已导出，请妥善保存");
 });
 $("importBackupBtn").addEventListener("click", function(){ $("backupFile").click(); });
@@ -889,6 +1177,7 @@ document.addEventListener("touchmove", function(e){
   if (e.touches && e.touches.length > 1) e.preventDefault();
 }, { passive: false });
 
+loadUiPrefs();
 load();
 renderAll();
 </script>
