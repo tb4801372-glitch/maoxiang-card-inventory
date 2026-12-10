@@ -297,6 +297,14 @@ body.locked>*:not(#lockScreen){pointer-events:none!important}
       </div>
     </div>
 
+    <div class="section-title"><h2>版本与更新</h2></div>
+    <div class="card">
+      <div class="setting-row"><span>当前版本</span><b id="appVersion">v9</b></div>
+      <p class="hint" id="updateStatus" style="margin-top:8px">联网打开小程序时会自动检查更新，发现新版会自动刷新到新版；也可以手动检查。</p>
+      <button class="btn accent-soft" id="checkUpdateBtn" type="button" style="width:100%">检查更新</button>
+      <p class="hint">更新不会清除本机库存。不要为了更新删除桌面图标，删除可能连本机库存一起丢；如需删除或换手机，请先导出备份。</p>
+    </div>
+
     <div class="section-title"><h2>添加到桌面</h2></div>
     <div class="card">
       <div class="field-label">iPhone / iPad</div>
@@ -2044,22 +2052,114 @@ $("installBtn").addEventListener("click", function(){
   deferredInstall.userChoice.then(function(){ deferredInstall = null; $("installBtn").hidden = true; });
 });
 
-/* Service Worker：离线缓存应用外壳，不碰库存数据 */
+/* Service Worker：离线缓存应用外壳，不碰库存数据；联网时自动更新到新版 */
+var APP_VERSION = "v9";
+var swRegistration = null;
+var swHadController = ("serviceWorker" in navigator) && !!navigator.serviceWorker.controller;
+var swReloading = false;
+var swLastUpdateCheck = 0;
+var swUpdateChecking = false;
+
+function setUpdateStatus(text){
+  var el = $("updateStatus");
+  if (el) el.textContent = text;
+}
+function reloadForUpdate(){
+  if (!swHadController || swReloading) return;
+  try {
+    var last = Number(sessionStorage.getItem("maoxiang_sw_reload_at") || 0);
+    if (Date.now() - last < 15000){
+      setUpdateStatus("新版本已准备好，如界面仍是旧版，请彻底关掉小程序再重新打开。");
+      return;
+    }
+    sessionStorage.setItem("maoxiang_sw_reload_at", String(Date.now()));
+  } catch (e) { /* sessionStorage 不可用时靠 swReloading 防循环 */ }
+  swReloading = true;
+  toast("发现新版本，正在更新…");
+  setTimeout(function(){ window.location.reload(); }, 350);
+}
+function checkForUpdate(manual){
+  if (!("serviceWorker" in navigator)){
+    if (manual){
+      setUpdateStatus("此浏览器或打开方式不支持自动更新，请联网后彻底关掉小程序再重新打开。");
+      toast("此打开方式不支持检查更新");
+    }
+    return Promise.resolve(false);
+  }
+  if (!swRegistration){
+    if (manual) toast("更新服务还没准备好，请稍后再试");
+    return Promise.resolve(false);
+  }
+  var now = Date.now();
+  if (!manual && now - swLastUpdateCheck < 60000) return Promise.resolve(false);
+  if (swUpdateChecking) return Promise.resolve(false);
+  swLastUpdateCheck = now;
+  swUpdateChecking = true;
+  var btn = $("checkUpdateBtn");
+  if (manual && btn){ btn.disabled = true; btn.textContent = "检查中…"; }
+  if (manual) setUpdateStatus("正在检查更新…");
+  return swRegistration.update().then(function(){
+    swUpdateChecking = false;
+    if (btn){ btn.disabled = false; btn.textContent = "检查更新"; }
+    if (swRegistration.waiting){
+      setUpdateStatus("发现新版本，正在更新…");
+      swRegistration.waiting.postMessage({ type: "SKIP_WAITING" });
+      return true;
+    }
+    if (swRegistration.installing){
+      setUpdateStatus("发现新版本，正在下载更新…");
+      if (manual) toast("发现新版本，正在更新…");
+      return true;
+    }
+    if (manual){
+      setUpdateStatus("已是最新版（" + APP_VERSION + "）。联网打开时也会自动检查更新。");
+      toast("已是最新版 " + APP_VERSION);
+    }
+    return false;
+  }).catch(function(){
+    swUpdateChecking = false;
+    if (btn){ btn.disabled = false; btn.textContent = "检查更新"; }
+    if (manual){
+      setUpdateStatus("检查更新失败，请确认已联网后重试。离线时仍可正常使用库存。");
+      toast("检查更新失败，请联网后重试");
+    }
+    return false;
+  });
+}
+
 if ("serviceWorker" in navigator){
+  navigator.serviceWorker.addEventListener("controllerchange", reloadForUpdate);
   window.addEventListener("load", function(){
-    navigator.serviceWorker.register("sw.js").then(function(reg){
+    navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then(function(reg){
+      swRegistration = reg;
       reg.addEventListener("updatefound", function(){
         var worker = reg.installing;
         if (!worker) return;
         worker.addEventListener("statechange", function(){
           if (worker.state === "installed" && navigator.serviceWorker.controller){
-            toast("新版本已准备好，下次打开生效");
+            setUpdateStatus("发现新版本，正在更新…");
+            toast("发现新版本，正在更新…");
           }
         });
       });
-    }).catch(function(){ /* 注册失败不影响在线使用 */ });
+      if (reg.waiting && navigator.serviceWorker.controller){
+        reg.waiting.postMessage({ type: "SKIP_WAITING" });
+      }
+      checkForUpdate(false);
+    }).catch(function(){
+      setUpdateStatus("自动更新服务注册失败；联网后彻底关掉小程序再重新打开可获取新版，库存不受影响。");
+    });
   });
+  document.addEventListener("visibilitychange", function(){
+    if (document.visibilityState === "visible") checkForUpdate(false);
+  });
+} else {
+  setUpdateStatus("此浏览器或打开方式不支持自动更新；联网后彻底关掉小程序再重新打开可获取新版。");
 }
+var appVersionEl = $("appVersion");
+if (appVersionEl) appVersionEl.textContent = APP_VERSION;
+var checkUpdateBtnEl = $("checkUpdateBtn");
+if (checkUpdateBtnEl) checkUpdateBtnEl.addEventListener("click", function(){ checkForUpdate(true); });
 
 /* 固定页面：禁止双指缩放、双击缩放和 iOS 手势缩放，保留纵向滚动 */
 ["gesturestart", "gesturechange", "gestureend"].forEach(function(type){
