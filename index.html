@@ -1047,6 +1047,27 @@ function saveLastExtract(cards, nowIso){
 function clearLastExtract(){
   try{ localStorage.removeItem(LAST_EXTRACT_STORAGE_KEY); }catch(e){}
 }
+function pruneLastExtractRecord(record, cardId, denom){
+  if (!record || !Array.isArray(record.ids) || record.ids.indexOf(cardId) < 0) return record;
+  var ids = record.ids.filter(function(id){ return id !== cardId; });
+  if (!ids.length) return null;
+  return {
+    version: record.version || 1,
+    ids: ids,
+    extractedAt: record.extractedAt,
+    count: ids.length,
+    total: Math.max(0, (Number(record.total) || 0) - (denom || 0))
+  };
+}
+function removeCardFromLastExtract(card){
+  var record = loadLastExtract();
+  var pruned = pruneLastExtractRecord(record, card.id, card.denom);
+  if (pruned === record) return;
+  try{
+    if (!pruned) localStorage.removeItem(LAST_EXTRACT_STORAGE_KEY);
+    else localStorage.setItem(LAST_EXTRACT_STORAGE_KEY, JSON.stringify(pruned));
+  }catch(e){ /* 撤销记录更新失败时，撤销流程仍会跳过已恢复的卡 */ }
+}
 function planUndoLastExtract(cards, record){
   var byId = {};
   cards.forEach(function(c){ byId[c.id] = c; });
@@ -1635,8 +1656,24 @@ $("cardList").addEventListener("click", function(e){
         doExtract([fresh]);
       }, "确认提取", false);
   } else if (b.dataset.action === "restore"){
-    card.status = "available"; card.extractedAt = null;
-    if (save()) toast("已恢复为未提取"); renderAll();
+    if (card.status !== "extracted"){ toast("这张卡已经是未提取了"); return; }
+    var restoreTail = card.number.length > 4 ? card.number.slice(-4) : card.number;
+    askConfirm("确认恢复未提取？",
+      "面额：" + denomLabel(card.denom) + "；卡号尾号：****" + restoreTail +
+      "。恢复后这张卡会回到未提取库存，之后可能被再次提取；已复制或已使用的券码不会自动作废，请确认这张卡还没被使用。",
+      function(){
+        var fresh = findCard(card.id);
+        if (!fresh || fresh.status !== "extracted"){ toast("这张卡已经是未提取了"); renderAll(); return; }
+        var prevStatus = fresh.status, prevExtractedAt = fresh.extractedAt;
+        fresh.status = "available"; fresh.extractedAt = null;
+        if (!save()){
+          fresh.status = prevStatus; fresh.extractedAt = prevExtractedAt;
+          renderAll(); return;
+        }
+        removeCardFromLastExtract(fresh);
+        toast("已恢复为未提取");
+        renderAll();
+      }, "确认恢复", false);
   } else if (b.dataset.action === "edit-denom"){
     ui.editCardId = card.id; ui.editDenom = card.denom;
     $("editCustomDenom").value = "";
