@@ -199,9 +199,9 @@ body.locked>*:not(#lockScreen){pointer-events:none!important}
     <div class="section-title"><h2>库存明细</h2><span id="listCount"></span></div>
     <input class="search" id="searchInput" type="search" placeholder="搜索卡号或卡密" autocomplete="off">
     <div class="segmented" id="statusSeg">
-      <button data-status="all" class="on">全部</button>
-      <button data-status="available">未提取</button>
-      <button data-status="extracted">已提取</button>
+      <button data-status="available" class="on" aria-pressed="true">未提取</button>
+      <button data-status="extracted" aria-pressed="false">已提取</button>
+      <button data-status="all" aria-pressed="false">全部</button>
     </div>
     <div class="filter-row">
       <label for="denomFilter">面额</label>
@@ -454,7 +454,7 @@ var SEARCH_DEBOUNCE_MS = 180;
 var PRESETS = [30, 50, 100, 200, 300, 500];
 var state = { cards: [], nextSeq: 1 };
 var ui = {
-  tab: "inventory", statusFilter: "all", denomFilter: "all", search: "",
+  tab: "inventory", statusFilter: "available", denomFilter: "all", search: "",
   qty: 1, extractDenom: "all", batchDenom: null, batchDenomTouched: false,
   editCardId: null, editDenom: null, lastExtracted: [], pendingBackup: null, confirmAction: null,
   groupExpanded: true, exportScope: "all", listLimit: LIST_PAGE_SIZE
@@ -575,6 +575,7 @@ function renderStats(){
       state.cards.filter(function(c){ return c.status === b.dataset.status; }).length;
     b.textContent = (b.dataset.status === "all" ? "全部 " : b.dataset.status === "available" ? "未提取 " : "已提取 ") + n;
     b.classList.toggle("on", b.dataset.status === ui.statusFilter);
+    b.setAttribute("aria-pressed", b.dataset.status === ui.statusFilter ? "true" : "false");
   });
 }
 
@@ -605,8 +606,14 @@ function renderList(){
   sentinel.hidden = !hasMore;
   if (hasMore) loadMoreBtn.textContent = "加载更多（已显示 " + shown.length + " / 共 " + list.length + " 张）";
   if (!list.length){
-    $("cardList").innerHTML = '<div class="card empty">' +
-      (state.cards.length ? "没有符合条件的卡。" : "还没有库存，去「导入」页添加第一批卡。") + '</div>';
+    var emptyText = "还没有库存，去「导入」页添加第一批卡。";
+    if (state.cards.length){
+      var extractedCount = state.cards.filter(function(c){ return c.status === "extracted"; }).length;
+      emptyText = (ui.statusFilter === "available" && !ui.search.trim() && ui.denomFilter === "all" && extractedCount)
+        ? "没有未提取的卡，已提取 " + extractedCount + " 张在「已提取」栏。"
+        : "没有符合条件的卡。";
+    }
+    $("cardList").innerHTML = '<div class="card empty">' + emptyText + '</div>';
     return;
   }
   $("cardList").innerHTML = shown.map(function(c){
