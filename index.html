@@ -161,7 +161,8 @@ body.locked>*:not(#lockScreen){pointer-events:none!important}
 .lock-actions .btn{width:100%}
 .lock-actions .btn[hidden],.lock-face[hidden]{display:none}
 .lock-select{width:100%;margin-top:4px}
-#lockPasswordOverlay{z-index:60}
+#lockPasswordOverlay,#clearAuthOverlay{z-index:60}
+#clearAuthOverlay .btn[hidden],#clearAuthForm[hidden],#clearNoPassword[hidden]{display:none}
 .password-error{color:var(--red);font-weight:700;min-height:24px;margin:10px 2px 0}
 @media (max-width:420px){.top-summary{display:none}.hero-grid b{font-size:1.05rem}.big-num{font-size:3rem}}
 </style>
@@ -380,6 +381,26 @@ body.locked>*:not(#lockScreen){pointer-events:none!important}
     <p class="hint" id="confirmText" style="margin:0 0 18px;font-size:1rem"></p>
     <button class="btn primary" id="confirmYesBtn" style="background:var(--red);margin-bottom:12px">确认</button>
     <button class="btn" data-close="confirmOverlay" style="width:100%">取消</button>
+  </div>
+</div>
+
+<!-- 清空库存验证 -->
+<div class="overlay" id="clearAuthOverlay" role="dialog" aria-modal="true" aria-labelledby="clearAuthTitle">
+  <div class="sheet">
+    <div class="handle"></div>
+    <div class="sheet-head"><h2 id="clearAuthTitle">清空全部库存</h2><button class="close" data-close="clearAuthOverlay" aria-label="关闭">×</button></div>
+    <p class="hint" id="clearAuthText" style="margin:0 0 16px;font-size:1rem"></p>
+    <div id="clearAuthForm">
+      <div class="field-label">应用锁密码</div>
+      <input class="text-input" id="clearAuthInput" type="password" autocomplete="current-password" placeholder="输入密码验证">
+      <p class="password-error" id="clearAuthError"></p>
+      <button class="btn primary" id="clearAuthVerifyBtn" type="button" style="background:var(--red);margin-top:14px">验证并清空</button>
+      <button class="btn accent-soft lock-face" id="clearAuthFaceBtn" type="button" hidden>使用面容验证</button>
+    </div>
+    <div id="clearNoPassword" hidden>
+      <button class="btn primary" id="clearGoSetPasswordBtn" type="button">去设置密码</button>
+    </div>
+    <button class="btn" data-close="clearAuthOverlay" type="button" style="width:100%;margin-top:12px">取消</button>
   </div>
 </div>
 
@@ -1352,11 +1373,8 @@ function unlockWithPassword(){
     $("lockUnlockInput").focus();
   });
 }
-function unlockWithFaceId(){
-  if (lockBusy || !lockFaceEnabled()) return;
-  lockBusy = true;
-  $("lockFaceUnlockBtn").disabled = true;
-  navigator.credentials.get({
+function getFaceIdAssertion(){
+  return navigator.credentials.get({
     publicKey: {
       challenge: randomBytes(32),
       rpId: location.hostname,
@@ -1368,7 +1386,13 @@ function unlockWithFaceId(){
       userVerification: "required",
       timeout: 60000
     }
-  }).then(function(credential){
+  });
+}
+function unlockWithFaceId(){
+  if (lockBusy || !lockFaceEnabled()) return;
+  lockBusy = true;
+  $("lockFaceUnlockBtn").disabled = true;
+  getFaceIdAssertion().then(function(credential){
     lockBusy = false;
     $("lockFaceUnlockBtn").disabled = false;
     if (credential){
@@ -1785,12 +1809,103 @@ $("backupOverwriteBtn").addEventListener("click", function(){
     applyBackup(true);
   });
 });
-$("clearBtn").addEventListener("click", function(){
+/* 清空全部库存：必须先通过应用锁密码或面容验证；未设密码时不允许直接清空 */
+var clearAuthBusy = false;
+function clearInventoryAfterAuth(){
+  var previousCards = state.cards;
+  var previousSeq = state.nextSeq;
+  state.cards = []; state.nextSeq = 1;
+  if (save()){
+    clearLastExtract();
+    closeSheet("clearAuthOverlay");
+    toast("库存已清空");
+  } else {
+    state.cards = previousCards;
+    state.nextSeq = previousSeq;
+  }
+  renderAll();
+}
+function updateClearFaceButton(){
+  $("clearAuthFaceBtn").hidden = !(lockFaceEnabled() && lockFaceSupported !== false);
+}
+function openClearAuth(){
   if (!state.cards.length){ toast("库存已经是空的"); return; }
-  askConfirm("清空全部库存？", "本机 " + state.cards.length + " 张卡会全部删除，不能恢复。建议先导出备份。", function(){
-    state.cards = []; state.nextSeq = 1;
-    if (save()){ clearLastExtract(); toast("库存已清空"); } renderAll();
+  var available = state.cards.filter(function(c){ return c.status === "available"; }).length;
+  var extracted = state.cards.length - available;
+  $("clearAuthError").textContent = "";
+  $("clearAuthInput").value = "";
+  if (!lockEnabled()){
+    $("clearAuthText").textContent = "为防误删，清空前请先在「应用锁」设置密码，设置后清空需要密码或面容验证。当前库存共 " +
+      state.cards.length + " 张（未提取 " + available + " / 已提取 " + extracted + "），本次不会清空。";
+    $("clearAuthForm").hidden = true;
+    $("clearNoPassword").hidden = false;
+    openSheet("clearAuthOverlay");
+    return;
+  }
+  $("clearAuthText").textContent = "将清空全部库存 " + state.cards.length + " 张（未提取 " + available +
+    " / 已提取 " + extracted + "），此操作无法撤销。建议先导出备份。请输入密码或使用面容验证。";
+  $("clearAuthForm").hidden = false;
+  $("clearNoPassword").hidden = true;
+  $("clearAuthInput").inputMode = lockSettings.passwordKind === "pin" ? "numeric" : "text";
+  updateClearFaceButton();
+  if (lockFaceSupported === null) refreshFaceSupport().then(updateClearFaceButton);
+  openSheet("clearAuthOverlay");
+  setTimeout(function(){ $("clearAuthInput").focus(); }, 260);
+}
+function setClearAuthBusy(busy){
+  clearAuthBusy = busy;
+  $("clearAuthVerifyBtn").disabled = busy;
+  $("clearAuthFaceBtn").disabled = busy;
+}
+function verifyClearWithPassword(){
+  if (clearAuthBusy || !lockEnabled()) return;
+  var password = $("clearAuthInput").value;
+  if (!password){
+    $("clearAuthError").textContent = "请输入密码";
+    $("clearAuthInput").focus();
+    return;
+  }
+  setClearAuthBusy(true);
+  verifyLockPassword(password).then(function(ok){
+    setClearAuthBusy(false);
+    if (ok){
+      $("clearAuthInput").value = "";
+      clearInventoryAfterAuth();
+      return;
+    }
+    $("clearAuthInput").value = "";
+    $("clearAuthError").textContent = "密码不对，未清空，请再试一次";
+    if (navigator.vibrate) navigator.vibrate([30, 40, 30]);
+    $("clearAuthInput").focus();
   });
+}
+function verifyClearWithFaceId(){
+  if (clearAuthBusy || !lockFaceEnabled()) return;
+  setClearAuthBusy(true);
+  $("clearAuthError").textContent = "";
+  getFaceIdAssertion().then(function(credential){
+    setClearAuthBusy(false);
+    if (credential){
+      clearInventoryAfterAuth();
+    } else {
+      $("clearAuthError").textContent = "面容验证未完成，未清空，请用密码验证";
+    }
+  }).catch(function(){
+    setClearAuthBusy(false);
+    $("clearAuthError").textContent = "面容验证未完成或已取消，未清空，请用密码验证";
+  });
+}
+$("clearBtn").addEventListener("click", openClearAuth);
+$("clearAuthVerifyBtn").addEventListener("click", verifyClearWithPassword);
+$("clearAuthFaceBtn").addEventListener("click", verifyClearWithFaceId);
+$("clearAuthInput").addEventListener("keydown", function(e){
+  if (e.key === "Enter"){ e.preventDefault(); verifyClearWithPassword(); }
+});
+$("clearGoSetPasswordBtn").addEventListener("click", function(){
+  closeSheet("clearAuthOverlay");
+  var card = $("lockSettingsCard");
+  if (card) card.scrollIntoView({ behavior: "smooth", block: "start" });
+  startSetPassword();
 });
 
 /* 弹窗关闭与确认 */
@@ -1811,12 +1926,13 @@ $("confirmYesBtn").addEventListener("click", function(){
 });
 
 /* 应用锁操作 */
-$("lockSetPasswordBtn").addEventListener("click", function(){
+function startSetPassword(){
   if (lockEnabled()){ openPasswordSheet("change"); return; }
   askConfirm("开启应用锁？",
     "开启后打开小程序需要输入密码。忘记密码无法找回，只能清除网站数据，库存也会丢。请确认已记住密码，并已在「设置」导出备份。",
     function(){ openPasswordSheet("set"); }, "继续设置", false);
-});
+}
+$("lockSetPasswordBtn").addEventListener("click", startSetPassword);
 $("lockDisablePasswordBtn").addEventListener("click", function(){
   if (lockEnabled()) openPasswordSheet("disable");
 });
