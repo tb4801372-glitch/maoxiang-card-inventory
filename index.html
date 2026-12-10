@@ -136,6 +136,10 @@ textarea:focus,.search:focus,select:focus,input:focus{outline:2px solid var(--ac
 .steps{margin:0;padding-left:22px}.steps li{margin:8px 0}
 .danger-zone .btn{width:100%}
 .batch-delete[hidden]{display:none}
+.undo-extract{width:100%;margin-top:14px}
+.undo-extract[hidden],.load-more[hidden],#listSentinel[hidden]{display:none}
+.load-more{width:100%;margin:2px 0 14px}
+#listSentinel{height:1px}
 body.locked{overflow:hidden}
 body.locked>*:not(#lockScreen){pointer-events:none!important}
 .lock-screen{position:fixed;inset:0;z-index:100;background:var(--bg);display:flex;align-items:center;justify-content:center;
@@ -204,6 +208,8 @@ body.locked>*:not(#lockScreen){pointer-events:none!important}
     </div>
     <button class="btn danger batch-delete" id="deleteExtractedBtn" type="button" disabled hidden>批量删除已提取（0 张）</button>
     <div id="cardList"></div>
+    <button class="btn load-more" id="loadMoreBtn" type="button" hidden>加载更多</button>
+    <div id="listSentinel" hidden aria-hidden="true"></div>
   </section>
 
   <!-- 提取 -->
@@ -222,6 +228,7 @@ body.locked>*:not(#lockScreen){pointer-events:none!important}
     </div>
     <button class="btn primary" id="extractBtn">提取</button>
     <p class="hint" style="text-align:center;margin-top:14px">按导入顺序提取。库存不足时不会提取任何卡。</p>
+    <button class="btn undo-extract" id="undoExtractBtn" type="button" hidden>撤销上次提取</button>
   </section>
 
   <!-- 导入 -->
@@ -339,6 +346,7 @@ body.locked>*:not(#lockScreen){pointer-events:none!important}
     <div id="resultList"></div>
     <div class="result-total"><span>本次面值合计</span><span id="resultTotal">¥0</span></div>
     <button class="btn primary" id="copyAllBtn">复制全部</button>
+    <button class="btn undo-extract" id="undoResultBtn" type="button" hidden>撤销本次提取</button>
   </div>
 </div>
 
@@ -419,13 +427,16 @@ body.locked>*:not(#lockScreen){pointer-events:none!important}
 var STORAGE_KEY = "maoxiang_inventory_v1";
 var UI_STORAGE_KEY = "maoxiang_ui_v1";
 var LOCK_STORAGE_KEY = "maoxiang_lock_v1";
+var LAST_EXTRACT_STORAGE_KEY = "maoxiang_last_extract_v1";
+var LIST_PAGE_SIZE = 50;
+var SEARCH_DEBOUNCE_MS = 180;
 var PRESETS = [30, 50, 100, 200, 300, 500];
 var state = { cards: [], nextSeq: 1 };
 var ui = {
   tab: "inventory", statusFilter: "all", denomFilter: "all", search: "",
   qty: 1, extractDenom: "all", batchDenom: null, batchDenomTouched: false,
   editCardId: null, editDenom: null, lastExtracted: [], pendingBackup: null, confirmAction: null,
-  groupExpanded: true, exportScope: "all"
+  groupExpanded: true, exportScope: "all", listLimit: LIST_PAGE_SIZE
 };
 function loadUiPrefs(){
   try{
@@ -546,21 +557,38 @@ function renderStats(){
   });
 }
 
-function renderList(){
+function paginateList(list, limit){
+  var n = Math.max(0, Math.min(Number(limit) || 0, list.length));
+  return list.slice(0, n);
+}
+function nextListLimit(current, total, pageSize){
+  return Math.min(total, (Number(current) || 0) + pageSize);
+}
+function resetListPage(){ ui.listLimit = LIST_PAGE_SIZE; }
+function filteredCards(){
   var q = ui.search.trim().toLowerCase();
-  var list = sortedCards().filter(function(c){
+  return sortedCards().filter(function(c){
     if (ui.statusFilter !== "all" && c.status !== ui.statusFilter) return false;
     if (ui.denomFilter !== "all" && denomKey(c.denom) !== ui.denomFilter) return false;
     if (q && c.number.toLowerCase().indexOf(q) < 0 && c.password.toLowerCase().indexOf(q) < 0) return false;
     return true;
   });
-  $("listCount").textContent = "显示 " + list.length + " 张";
+}
+function renderList(){
+  var list = filteredCards();
+  var shown = paginateList(list, ui.listLimit);
+  $("listCount").textContent = "显示 " + shown.length + " / 共 " + list.length + " 张";
+  var loadMoreBtn = $("loadMoreBtn"), sentinel = $("listSentinel");
+  var hasMore = shown.length < list.length;
+  loadMoreBtn.hidden = !hasMore;
+  sentinel.hidden = !hasMore;
+  if (hasMore) loadMoreBtn.textContent = "加载更多（已显示 " + shown.length + " / 共 " + list.length + " 张）";
   if (!list.length){
     $("cardList").innerHTML = '<div class="card empty">' +
       (state.cards.length ? "没有符合条件的卡。" : "还没有库存，去「导入」页添加第一批卡。") + '</div>';
     return;
   }
-  $("cardList").innerHTML = list.map(function(c){
+  $("cardList").innerHTML = shown.map(function(c){
     var isAvail = c.status === "available";
     return '<div class="card card-item">' +
       '<div class="card-top"><span class="denom-badge">' + esc(denomLabel(c.denom)) + '</span>' +
@@ -606,6 +634,7 @@ function renderExtract(){
   $("extractHint").textContent = avail.length
     ? "当前选择可提取 " + pool.length + " 张" + (enough ? "，预计面值 " + money(pool.slice(0, ui.qty).reduce(function(s,c){ return s + (c.denom || 0); }, 0)) + "。" : "，不够提取 " + ui.qty + " 张。")
     : "还没有未提取的卡，先去「导入」页添加。";
+  renderUndoButtons();
 }
 
 function parseDenomToken(tok){
@@ -964,7 +993,128 @@ function showResult(cards){
       '<div class="kv"><span class="k">状态：</span><span class="status extracted">已提取</span></div></div>';
   }).join("");
   $("resultTotal").textContent = money(cards.reduce(function(s,c){ return s + (c.denom || 0); }, 0));
+  renderUndoButtons();
   openSheet("resultOverlay");
+}
+function buildLastExtractRecord(cards, nowIso){
+  return {
+    version: 1,
+    ids: cards.map(function(c){ return c.id; }),
+    extractedAt: nowIso,
+    count: cards.length,
+    total: cards.reduce(function(s,c){ return s + (c.denom || 0); }, 0)
+  };
+}
+function loadLastExtract(){
+  try{
+    var raw = localStorage.getItem(LAST_EXTRACT_STORAGE_KEY);
+    if (!raw) return null;
+    var data = JSON.parse(raw);
+    if (!data || !Array.isArray(data.ids) || !data.ids.length) return null;
+    data.ids = data.ids.filter(function(id){ return typeof id === "string" && id; });
+    if (!data.ids.length) return null;
+    data.count = Number(data.count) || data.ids.length;
+    data.total = Number(data.total) || 0;
+    return data;
+  }catch(e){ return null; }
+}
+function saveLastExtract(cards, nowIso){
+  try{
+    localStorage.setItem(LAST_EXTRACT_STORAGE_KEY, JSON.stringify(buildLastExtractRecord(cards, nowIso)));
+  }catch(e){ /* 撤销记录保存失败不影响已完成的提取 */ }
+}
+function clearLastExtract(){
+  try{ localStorage.removeItem(LAST_EXTRACT_STORAGE_KEY); }catch(e){}
+}
+function planUndoLastExtract(cards, record){
+  var byId = {};
+  cards.forEach(function(c){ byId[c.id] = c; });
+  var restorable = [], missing = 0, alreadyAvailable = 0;
+  (record && record.ids ? record.ids : []).forEach(function(id){
+    var card = byId[id];
+    if (!card) missing++;
+    else if (card.status === "extracted") restorable.push(card);
+    else alreadyAvailable++;
+  });
+  return {
+    restorable: restorable,
+    missing: missing,
+    alreadyAvailable: alreadyAvailable,
+    total: restorable.reduce(function(s,c){ return s + (c.denom || 0); }, 0)
+  };
+}
+function formatExtractTime(iso){
+  var d = new Date(iso);
+  if (isNaN(d.getTime())) return "";
+  function pad(n){ return (n < 10 ? "0" : "") + n; }
+  return pad(d.getHours()) + ":" + pad(d.getMinutes());
+}
+function renderUndoButtons(){
+  var record = loadLastExtract();
+  var extractBtn = $("undoExtractBtn"), resultBtn = $("undoResultBtn");
+  if (extractBtn){
+    extractBtn.hidden = !record;
+    if (record){
+      var time = formatExtractTime(record.extractedAt);
+      extractBtn.textContent = "撤销上次提取（" + record.count + " 张 · " + money(record.total) +
+        (time ? " · " + time : "") + "）";
+    }
+  }
+  if (resultBtn){
+    resultBtn.hidden = !record;
+    if (record) resultBtn.textContent = "撤销本次提取（" + record.count + " 张 · " + money(record.total) + "）";
+  }
+}
+function askUndoLastExtract(){
+  var record = loadLastExtract();
+  if (!record){ toast("没有可撤销的提取"); renderUndoButtons(); return; }
+  var plan = planUndoLastExtract(state.cards, record);
+  if (!plan.restorable.length){
+    clearLastExtract();
+    closeSheet("resultOverlay");
+    toast("上次提取的卡已不存在或已恢复，无法撤销");
+    renderAll();
+    return;
+  }
+  var skipped = plan.missing + plan.alreadyAvailable;
+  askConfirm("撤销上次提取？",
+    "将把 " + plan.restorable.length + " 张卡（总面值 " + money(plan.total) + "）恢复为「未提取」。" +
+    (skipped ? "另有 " + skipped + " 张已删除或已恢复，不会处理。" : "") +
+    "确认后这批卡可以重新提取。",
+    function(){
+      var freshRecord = loadLastExtract();
+      if (!freshRecord){ toast("没有可撤销的提取"); renderAll(); return; }
+      var freshPlan = planUndoLastExtract(state.cards, freshRecord);
+      if (!freshPlan.restorable.length){
+        clearLastExtract(); closeSheet("resultOverlay");
+        toast("上次提取的卡已不存在或已恢复，无法撤销");
+        renderAll(); return;
+      }
+      var before = freshPlan.restorable.map(function(c){
+        return { card: c, status: c.status, extractedAt: c.extractedAt };
+      });
+      freshPlan.restorable.forEach(function(c){ c.status = "available"; c.extractedAt = null; });
+      if (!save()){
+        before.forEach(function(item){ item.card.status = item.status; item.card.extractedAt = item.extractedAt; });
+        renderAll(); return;
+      }
+      clearLastExtract();
+      closeSheet("resultOverlay");
+      var freshSkipped = freshPlan.missing + freshPlan.alreadyAvailable;
+      toast("已撤销提取，恢复 " + freshPlan.restorable.length + " 张" +
+        (freshSkipped ? "（" + freshSkipped + " 张已不存在或已恢复）" : ""));
+      renderAll();
+    }, "撤销提取", false);
+}
+function buildBatchExtractConfirm(qty, denom, pool){
+  var cards = pool.slice(0, qty);
+  var total = cards.reduce(function(s,c){ return s + (c.denom || 0); }, 0);
+  var label = denom === "all" ? "全部面额" : denom === "unset" ? "未设面额" : money(Number(denom));
+  var remaining = pool.length - qty;
+  var text = "将提取 " + qty + " 张，面额：" + label + "，预计总面值：" + money(total) + "。" +
+    (denom !== "all" ? "提取后该面额还剩 " + remaining + " 张。" : "") +
+    "确认后状态将变为「已提取」，并显示完整卡号和卡密。";
+  return { enough: pool.length >= qty && qty > 0, cards: cards, total: total, remaining: remaining, text: text };
 }
 function doExtract(cards){
   var now = new Date().toISOString();
@@ -973,6 +1123,7 @@ function doExtract(cards){
     cards.forEach(function(c){ c.status = "available"; c.extractedAt = null; });
     renderAll(); return;
   }
+  saveLastExtract(cards, now);
   if (navigator.vibrate) navigator.vibrate(12);
   renderAll();
   showResult(cards);
@@ -1396,17 +1547,38 @@ Array.prototype.forEach.call(document.querySelectorAll(".tab"), function(tab){
 });
 
 /* 库存操作 */
-$("searchInput").addEventListener("input", function(e){ ui.search = e.target.value; renderList(); });
+var searchTimer = null;
+$("searchInput").addEventListener("input", function(e){
+  var value = e.target.value;
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(function(){
+    ui.search = value;
+    resetListPage();
+    renderList();
+  }, SEARCH_DEBOUNCE_MS);
+});
 $("statusSeg").addEventListener("click", function(e){
   var b = e.target.closest("[data-status]"); if (!b) return;
-  ui.statusFilter = b.dataset.status; renderStats(); renderList();
+  ui.statusFilter = b.dataset.status; resetListPage(); renderStats(); renderList();
 });
-$("denomFilter").addEventListener("change", function(e){ ui.denomFilter = e.target.value; renderList(); });
+$("denomFilter").addEventListener("change", function(e){ ui.denomFilter = e.target.value; resetListPage(); renderList(); });
 $("groupToggle").addEventListener("click", function(){
   ui.groupExpanded = !ui.groupExpanded;
   saveUiPrefs();
   applyGroupExpanded();
 });
+function loadMoreCards(){
+  var total = filteredCards().length;
+  if (ui.listLimit >= total) return;
+  ui.listLimit = nextListLimit(ui.listLimit, total, LIST_PAGE_SIZE);
+  renderList();
+}
+$("loadMoreBtn").addEventListener("click", loadMoreCards);
+if ("IntersectionObserver" in window){
+  new IntersectionObserver(function(entries){
+    if (entries[0] && entries[0].isIntersecting && ui.tab === "inventory") loadMoreCards();
+  }, { rootMargin: "600px 0px" }).observe($("listSentinel"));
+}
 $("deleteExtractedBtn").addEventListener("click", function(){
   if (ui.statusFilter !== "extracted") return;
   var result = removeExtractedCards(state.cards);
@@ -1420,6 +1592,7 @@ $("deleteExtractedBtn").addEventListener("click", function(){
       var before = state.cards;
       state.cards = fresh.remaining;
       if (!save()){ state.cards = before; renderAll(); return; }
+      clearLastExtract();
       toast("已删除 " + fresh.removed.length + " 张已提取卡");
       renderAll();
     }, "确认删除");
@@ -1488,10 +1661,17 @@ $("extractDenoms").addEventListener("click", function(e){
   ui.extractDenom = b.dataset.extractDenom; renderExtract();
 });
 $("extractBtn").addEventListener("click", function(){
-  var pool = extractPool();
-  if (pool.length < ui.qty){ toast("库存不足，没有提取任何卡"); renderExtract(); return; }
-  doExtract(pool.slice(0, ui.qty));
+  var qty = ui.qty, denom = ui.extractDenom;
+  var confirmInfo = buildBatchExtractConfirm(qty, denom, extractPool());
+  if (!confirmInfo.enough){ toast("库存不足，没有提取任何卡"); renderExtract(); return; }
+  askConfirm("确认提取？", confirmInfo.text, function(){
+    var pool = extractPool();
+    if (pool.length < qty){ toast("库存不足，没有提取任何卡"); renderExtract(); return; }
+    doExtract(pool.slice(0, qty));
+  }, "确认提取", false);
 });
+$("undoExtractBtn").addEventListener("click", askUndoLastExtract);
+$("undoResultBtn").addEventListener("click", askUndoLastExtract);
 $("resultList").addEventListener("click", function(e){
   var b = e.target.closest("[data-copy]"); if (!b) return;
   copyText(b.dataset.copy);
@@ -1592,7 +1772,10 @@ function applyBackup(overwrite){
   });
   ui.pendingBackup = null;
   closeSheet("backupOverlay");
-  if (save()) toast("导入完成：新增 " + added + " 张" + (skipped ? "，跳过重复 " + skipped + " 张" : ""));
+  if (save()){
+    if (overwrite) clearLastExtract();
+    toast("导入完成：新增 " + added + " 张" + (skipped ? "，跳过重复 " + skipped + " 张" : ""));
+  }
   renderAll();
 }
 $("backupMergeBtn").addEventListener("click", function(){ applyBackup(false); });
@@ -1606,7 +1789,7 @@ $("clearBtn").addEventListener("click", function(){
   if (!state.cards.length){ toast("库存已经是空的"); return; }
   askConfirm("清空全部库存？", "本机 " + state.cards.length + " 张卡会全部删除，不能恢复。建议先导出备份。", function(){
     state.cards = []; state.nextSeq = 1;
-    if (save()) toast("库存已清空"); renderAll();
+    if (save()){ clearLastExtract(); toast("库存已清空"); } renderAll();
   });
 });
 
