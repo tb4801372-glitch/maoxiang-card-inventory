@@ -1,0 +1,822 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>猫享卡库存</title>
+<meta name="description" content="猫享卡库存管理：离线使用，库存只保存在本机。">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#f2f2f7">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#000000">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="猫享卡库存">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="data:image/png;base64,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">
+<link rel="apple-touch-icon" sizes="180x180" href="data:image/png;base64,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">
+<style>
+:root{
+  --bg:#f2f2f7; --surface:#ffffff; --surface2:#e9e9ee; --text:#111114; --muted:#6e6e76;
+  --line:rgba(60,60,67,.14); --accent:#f26a1b; --accent-soft:rgba(242,106,27,.13);
+  --green:#1f9d55; --red:#d92d20; --radius:20px;
+  --bar:rgba(249,249,251,.82); --shadow:0 10px 34px rgba(0,0,0,.13);
+}
+@media (prefers-color-scheme:dark){
+  :root{
+    --bg:#000000; --surface:#1c1c1e; --surface2:#2c2c2e; --text:#f5f5f7; --muted:#a1a1aa;
+    --line:rgba(235,235,245,.14); --accent:#ff7a29; --accent-soft:rgba(255,122,41,.16);
+    --bar:rgba(18,18,20,.84); --shadow:0 10px 34px rgba(0,0,0,.5);
+  }
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--text);
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Helvetica Neue",Arial,sans-serif;
+  font-size:17px;line-height:1.45}
+body{min-height:100dvh;overflow-x:hidden}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+.topbar{position:fixed;inset:0 0 auto 0;z-index:30;padding:calc(env(safe-area-inset-top) + 10px) 20px 10px;
+  background:var(--bar);backdrop-filter:saturate(180%) blur(20px);-webkit-backdrop-filter:saturate(180%) blur(20px);
+  border-bottom:1px solid var(--line);display:flex;align-items:flex-end;justify-content:space-between;gap:14px}
+.topbar h1{font-size:1.65rem;line-height:1.1;margin:0;letter-spacing:-.02em}
+.top-summary{color:var(--muted);font-size:.92rem;text-align:right;white-space:nowrap}
+.top-summary strong{color:var(--accent);font-size:1.02rem}
+main{max-width:760px;margin:0 auto;padding:calc(env(safe-area-inset-top) + 82px) 16px calc(env(safe-area-inset-bottom) + 104px)}
+.page{display:none}.page.active{display:block;animation:fade .18s ease}
+@keyframes fade{from{opacity:.35;transform:translateY(3px)}to{opacity:1;transform:none}}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:18px;margin:0 0 14px}
+.hero{padding:22px}
+.hero-main{display:flex;align-items:flex-end;justify-content:space-between;gap:16px}
+.big-num{font-size:3.4rem;font-weight:800;line-height:1;letter-spacing:-.04em}
+.hero-label{color:var(--muted);font-size:1rem;margin-left:8px}
+.hero-money{text-align:right}.hero-money .amount{color:var(--accent);font-size:2rem;font-weight:800;line-height:1.1}
+.hero-money .cap,.cap{color:var(--muted);font-size:.88rem}
+.hero-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:20px;padding-top:16px;border-top:1px solid var(--line);text-align:center}
+.hero-grid b{display:block;font-size:1.25rem}
+.section-title{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin:22px 4px 10px}
+.section-title h2{font-size:1.12rem;margin:0}.section-title span{color:var(--muted);font-size:.88rem}
+.group-row,.setting-row{display:flex;justify-content:space-between;align-items:center;gap:14px;padding:13px 0;border-bottom:1px solid var(--line)}
+.group-row:last-child,.setting-row:last-child{border-bottom:0}
+.group-name{font-weight:700;font-size:1.05rem}.group-sub{color:var(--muted);font-size:.9rem;margin-top:2px}
+.group-money{font-weight:750;text-align:right;white-space:nowrap}
+.empty{color:var(--muted);text-align:center;padding:28px 18px}
+.search{width:100%;border:0;outline:0;background:var(--surface2);border-radius:14px;padding:13px 16px;margin-bottom:12px}
+.segmented{display:grid;grid-template-columns:1fr 1fr 1fr;background:var(--surface2);border-radius:14px;padding:4px;margin-bottom:12px}
+.segmented button{border:0;background:transparent;border-radius:11px;padding:10px 4px;color:var(--muted);font-weight:650;min-height:44px}
+.segmented button.on{background:var(--surface);color:var(--text);box-shadow:0 2px 8px rgba(0,0,0,.12)}
+.filter-row{display:flex;gap:10px;align-items:center;margin-bottom:12px}
+.filter-row label{color:var(--muted);font-size:.94rem;white-space:nowrap}
+select{flex:1;min-width:0;background:var(--surface);border:1px solid var(--line);border-radius:13px;padding:12px;min-height:48px}
+.card-item{padding:16px}
+.card-top{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:10px}
+.denom-badge{background:var(--accent-soft);color:var(--accent);font-weight:800;border-radius:999px;padding:4px 11px;font-size:.92rem}
+.status{font-weight:750;font-size:.94rem}.status.available{color:var(--green)}.status.extracted{color:var(--accent)}
+.kv{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:7px 0}
+.kv .k{color:var(--muted);white-space:nowrap}.kv .v{font-weight:700;word-break:break-all;text-align:right;font-variant-numeric:tabular-nums}
+.actions{display:flex;flex-wrap:wrap;gap:9px;margin-top:13px}
+.btn{border:0;border-radius:14px;padding:12px 16px;min-height:48px;font-weight:750;background:var(--surface2);color:var(--text)}
+.btn.primary{background:var(--accent);color:#fff;width:100%;font-size:1.08rem;min-height:56px;border-radius:16px}
+.btn.primary:disabled{opacity:.42;cursor:not-allowed}
+.btn.small{min-height:42px;padding:9px 13px;border-radius:12px;font-size:.95rem}
+.btn.danger{color:var(--red)}.btn.accent-soft{background:var(--accent-soft);color:var(--accent)}
+.stepper{display:flex;align-items:center;justify-content:center;gap:26px;padding:12px 0 4px}
+.step-btn{width:62px;height:62px;border-radius:50%;border:0;background:var(--surface2);font-size:2rem;line-height:1;font-weight:600}
+.step-btn:active{background:var(--accent-soft);color:var(--accent)}
+.qty{font-size:3.2rem;font-weight:800;min-width:96px;text-align:center;font-variant-numeric:tabular-nums}
+.quick{display:flex;flex-wrap:wrap;gap:9px;justify-content:center;margin:16px 0 4px}
+.chip{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:10px 17px;min-height:44px;font-weight:700}
+.chip.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.field-label{font-weight:750;margin:18px 0 9px}.field-label:first-child{margin-top:0}
+textarea{width:100%;min-height:190px;resize:vertical;border:1px solid var(--line);border-radius:16px;background:var(--surface);padding:15px;outline:none;line-height:1.55}
+textarea:focus,.search:focus,select:focus,input:focus{outline:2px solid var(--accent-soft);border-color:var(--accent)}
+.text-input{width:100%;border:1px solid var(--line);border-radius:14px;background:var(--surface);padding:13px 15px;min-height:50px;outline:none}
+.hint{color:var(--muted);font-size:.92rem;margin:9px 2px 0}
+.preview-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
+.preview-box{background:var(--surface2);border-radius:15px;padding:13px;text-align:center}
+.preview-box b{display:block;font-size:1.45rem}.preview-box span{color:var(--muted);font-size:.88rem}
+.error-list{margin:14px 0 0;padding:13px 15px;border-radius:15px;background:rgba(217,45,32,.09);color:var(--red);font-size:.92rem;word-break:break-all}
+.error-list ul{margin:7px 0 0;padding-left:20px}
+.tabbar{position:fixed;inset:auto 0 0 0;z-index:30;display:grid;grid-template-columns:repeat(4,1fr);
+  padding:7px 8px calc(env(safe-area-inset-bottom) + 7px);background:var(--bar);
+  backdrop-filter:saturate(180%) blur(20px);-webkit-backdrop-filter:saturate(180%) blur(20px);border-top:1px solid var(--line)}
+.tab{border:0;background:transparent;color:var(--muted);display:flex;flex-direction:column;align-items:center;gap:2px;
+  padding:6px 0 2px;min-height:54px;font-size:.8rem;font-weight:650;border-radius:14px}
+.tab svg{width:27px;height:27px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.tab.on{color:var(--accent)}
+.overlay{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.46);display:none;align-items:flex-end;justify-content:center}
+.overlay.open{display:flex}
+.sheet{background:var(--bg);width:min(760px,100%);max-height:92dvh;overflow:auto;border-radius:26px 26px 0 0;
+  padding:10px 18px calc(env(safe-area-inset-bottom) + 22px);animation:up .24s ease;box-shadow:var(--shadow)}
+@keyframes up{from{transform:translateY(46px);opacity:.5}to{transform:none;opacity:1}}
+.handle{width:44px;height:5px;border-radius:99px;background:var(--surface2);margin:2px auto 14px}
+.sheet-head{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-bottom:14px}
+.sheet-head h2{margin:0;font-size:1.35rem}
+.close{width:42px;height:42px;border-radius:50%;border:0;background:var(--surface2);font-size:1.25rem;line-height:1}
+.result-card{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:16px;margin-bottom:12px}
+.copy-btn{border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:7px 12px;min-height:38px;font-weight:650;white-space:nowrap}
+.result-total{display:flex;justify-content:space-between;align-items:center;font-size:1.08rem;font-weight:800;padding:8px 2px 16px}
+.result-total span:last-child{color:var(--accent);font-size:1.35rem}
+.toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 104px);transform:translate(-50%,16px);z-index:80;
+  background:rgba(28,28,30,.94);color:#fff;border-radius:999px;padding:12px 19px;font-weight:700;opacity:0;pointer-events:none;transition:.22s;max-width:92vw;text-align:center}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+.steps{margin:0;padding-left:22px}.steps li{margin:8px 0}
+.danger-zone .btn{width:100%}
+@media (max-width:420px){.top-summary{display:none}.hero-grid b{font-size:1.05rem}.big-num{font-size:3rem}}
+</style>
+</head>
+<body>
+<header class="topbar">
+  <h1 id="pageTitle">库存</h1>
+  <div class="top-summary" id="topSummary"></div>
+</header>
+
+<main>
+  <!-- 库存 -->
+  <section class="page active" id="page-inventory">
+    <div class="card hero">
+      <div class="hero-main">
+        <div><span class="big-num" id="statAvailable">0</span><span class="hero-label">张未提取</span></div>
+        <div class="hero-money"><div class="amount" id="statAvailableMoney">¥0</div><div class="cap">未提取总面值</div></div>
+      </div>
+      <div class="hero-grid">
+        <div><b id="statExtracted">0</b><span class="cap">已提取（张）</span></div>
+        <div><b id="statAllMoney">¥0</b><span class="cap">全部库存总面值</span></div>
+        <div><b id="statAll">0</b><span class="cap">库存总数（张）</span></div>
+      </div>
+    </div>
+
+    <div class="section-title"><h2>按面额统计</h2><span>未提取 / 已提取</span></div>
+    <div class="card" id="groupList"></div>
+
+    <div class="section-title"><h2>库存明细</h2><span id="listCount"></span></div>
+    <input class="search" id="searchInput" type="search" placeholder="搜索卡号或卡密" autocomplete="off">
+    <div class="segmented" id="statusSeg">
+      <button data-status="all" class="on">全部</button>
+      <button data-status="available">未提取</button>
+      <button data-status="extracted">已提取</button>
+    </div>
+    <div class="filter-row">
+      <label for="denomFilter">面额</label>
+      <select id="denomFilter"></select>
+    </div>
+    <div id="cardList"></div>
+  </section>
+
+  <!-- 提取 -->
+  <section class="page" id="page-extract">
+    <div class="card">
+      <div class="field-label">提取数量</div>
+      <div class="stepper">
+        <button class="step-btn" id="qtyMinus" aria-label="减少数量">−</button>
+        <div class="qty" id="qtyValue">1</div>
+        <button class="step-btn" id="qtyPlus" aria-label="增加数量">+</button>
+      </div>
+      <div class="quick" id="quickQty"></div>
+      <div class="field-label">面额</div>
+      <div class="quick" id="extractDenoms" style="justify-content:flex-start"></div>
+      <p class="hint" id="extractHint"></p>
+    </div>
+    <button class="btn primary" id="extractBtn">提取</button>
+    <p class="hint" style="text-align:center;margin-top:14px">按导入顺序提取。库存不足时不会提取任何卡。</p>
+  </section>
+
+  <!-- 导入 -->
+  <section class="page" id="page-import">
+    <div class="card">
+      <div class="field-label">批量粘贴卡号卡密</div>
+      <textarea id="importText" placeholder="每行一张，例如：&#10;卡号 卡密&#10;卡号,卡密,50&#10;卡号	卡密	¥50"></textarea>
+      <p class="hint">每行一张卡。卡号和卡密可用空格、Tab、逗号、中文逗号或分号分隔；第三列可写面额，如 50、¥50、50元。逐行面额优先于整批面额。</p>
+      <div class="field-label">整批面额</div>
+      <div class="quick" id="batchDenoms" style="justify-content:flex-start;margin-top:0"></div>
+      <input class="text-input" id="customDenom" type="number" inputmode="decimal" min="0" step="any" placeholder="自定义整批面额（元），不填则用上面选择" style="margin-top:12px">
+      <div id="importPreview"></div>
+    </div>
+    <button class="btn primary" id="importBtn">导入到库存</button>
+  </section>
+
+  <!-- 设置 -->
+  <section class="page" id="page-settings">
+    <div class="section-title" style="margin-top:4px"><h2>库存</h2></div>
+    <div class="card" id="settingsStats"></div>
+
+    <div class="section-title"><h2>备份</h2></div>
+    <div class="card">
+      <p class="hint" style="margin-top:0">库存只保存在这台设备的浏览器里，不上传、不共用。换手机前请先导出备份，再在新手机导入。</p>
+      <div class="actions">
+        <button class="btn accent-soft" id="exportBtn">导出备份</button>
+        <button class="btn" id="importBackupBtn">导入备份</button>
+        <input type="file" id="backupFile" accept="application/json,.json" hidden>
+      </div>
+    </div>
+
+    <div class="section-title"><h2>添加到桌面</h2></div>
+    <div class="card">
+      <div class="field-label">iPhone / iPad</div>
+      <ol class="steps">
+        <li>用 Safari 打开这个页面</li>
+        <li>点底部「分享」按钮</li>
+        <li>点「添加到主屏幕」，再点「添加」</li>
+        <li>之后从桌面图标打开，断网也能使用</li>
+        <li>请先添加到桌面再导入库存：桌面版和 Safari 标签页的本机存储是分开的</li>
+      </ol>
+      <div class="field-label">Android / 电脑</div>
+      <ol class="steps">
+        <li>用 Chrome 或 Edge 打开这个页面</li>
+        <li>点浏览器菜单里的「安装应用」或「添加到主屏幕」</li>
+        <li>如果出现下面的安装按钮，也可以直接点它</li>
+      </ol>
+      <div class="actions"><button class="btn accent-soft" id="installBtn" hidden>安装到桌面</button></div>
+    </div>
+
+    <div class="section-title"><h2>危险操作</h2></div>
+    <div class="card danger-zone">
+      <button class="btn danger" id="clearBtn">清空全部库存</button>
+    </div>
+    <p class="hint" style="text-align:center">猫享卡库存 · 离线版 · 数据只存在本机</p>
+  </section>
+</main>
+
+<nav class="tabbar" aria-label="主导航">
+  <button class="tab on" data-tab="inventory">
+    <svg viewBox="0 0 24 24"><path d="M4 8l8-4 8 4v8l-8 4-8-4z"/><path d="M4 8l8 4 8-4M12 12v8"/></svg>库存
+  </button>
+  <button class="tab" data-tab="extract">
+    <svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M3 10h18M7 15h4"/></svg>提取
+  </button>
+  <button class="tab" data-tab="import">
+    <svg viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>导入
+  </button>
+  <button class="tab" data-tab="settings">
+    <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/></svg>设置
+  </button>
+</nav>
+
+<!-- 提取结果 -->
+<div class="overlay" id="resultOverlay" role="dialog" aria-modal="true">
+  <div class="sheet">
+    <div class="handle"></div>
+    <div class="sheet-head"><h2 id="resultTitle">券码信息</h2><button class="close" data-close="resultOverlay" aria-label="关闭">×</button></div>
+    <div id="resultList"></div>
+    <div class="result-total"><span>本次面值合计</span><span id="resultTotal">¥0</span></div>
+    <button class="btn primary" id="copyAllBtn">复制全部</button>
+  </div>
+</div>
+
+<!-- 修改面额 -->
+<div class="overlay" id="denomOverlay" role="dialog" aria-modal="true">
+  <div class="sheet">
+    <div class="handle"></div>
+    <div class="sheet-head"><h2>设置面额</h2><button class="close" data-close="denomOverlay" aria-label="关闭">×</button></div>
+    <div class="quick" id="editDenoms" style="justify-content:flex-start;margin-top:0"></div>
+    <input class="text-input" id="editCustomDenom" type="number" inputmode="decimal" min="0" step="any" placeholder="自定义面额（元）" style="margin:12px 0">
+    <button class="btn primary" id="saveDenomBtn">保存</button>
+  </div>
+</div>
+
+<!-- 备份导入方式 -->
+<div class="overlay" id="backupOverlay" role="dialog" aria-modal="true">
+  <div class="sheet">
+    <div class="handle"></div>
+    <div class="sheet-head"><h2>导入备份</h2><button class="close" data-close="backupOverlay" aria-label="关闭">×</button></div>
+    <p class="hint" id="backupInfo" style="margin:0 0 16px"></p>
+    <button class="btn primary" id="backupMergeBtn" style="margin-bottom:12px">合并导入（跳过重复卡号）</button>
+    <button class="btn danger" id="backupOverwriteBtn" style="width:100%">覆盖当前库存</button>
+  </div>
+</div>
+
+<!-- 确认 -->
+<div class="overlay" id="confirmOverlay" role="dialog" aria-modal="true">
+  <div class="sheet">
+    <div class="handle"></div>
+    <div class="sheet-head"><h2 id="confirmTitle">确认</h2><button class="close" data-close="confirmOverlay" aria-label="关闭">×</button></div>
+    <p class="hint" id="confirmText" style="margin:0 0 18px;font-size:1rem"></p>
+    <button class="btn primary" id="confirmYesBtn" style="background:var(--red);margin-bottom:12px">确认</button>
+    <button class="btn" data-close="confirmOverlay" style="width:100%">取消</button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+"use strict";
+var STORAGE_KEY = "maoxiang_inventory_v1";
+var PRESETS = [30, 50, 100, 200, 300, 500];
+var state = { cards: [], nextSeq: 1 };
+var ui = {
+  tab: "inventory", statusFilter: "all", denomFilter: "all", search: "",
+  qty: 1, extractDenom: "all", batchDenom: null, batchDenomTouched: false,
+  editCardId: null, editDenom: null, lastExtracted: [], pendingBackup: null, confirmAction: null
+};
+
+function $(id){ return document.getElementById(id); }
+function esc(s){ return String(s).replace(/[&<>"']/g, function(c){
+  return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); }
+function uid(){
+  if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
+  return "id-" + Date.now() + "-" + Math.random().toString(16).slice(2);
+}
+function money(v){
+  var n = Math.round((Number(v) || 0) * 100) / 100;
+  return "¥" + (Number.isInteger(n) ? String(n) : n.toFixed(2).replace(/0+$/,"").replace(/\.$/,""));
+}
+function denomLabel(d){ return d == null ? "未设面额" : money(d); }
+function denomKey(d){ return d == null ? "unset" : String(d); }
+function toast(msg){
+  var t = $("toast"); t.textContent = msg; t.classList.add("show");
+  clearTimeout(toast._timer); toast._timer = setTimeout(function(){ t.classList.remove("show"); }, 2200);
+}
+function load(){
+  try{
+    var raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return;
+    var data = JSON.parse(raw);
+    if (data && Array.isArray(data.cards)){
+      state.cards = data.cards.filter(function(c){ return c && c.number && c.password; });
+      state.nextSeq = Number(data.nextSeq) || (state.cards.length + 1);
+    }
+  }catch(e){ /* 损坏数据时从空库存开始，不阻塞使用 */ }
+}
+function save(){
+  try{
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ version: 1, cards: state.cards, nextSeq: state.nextSeq }));
+    return true;
+  }catch(e){
+    toast("保存失败：本机存储空间不足或浏览器禁止存储");
+    return false;
+  }
+}
+function sortedCards(){ return state.cards.slice().sort(function(a,b){ return a.seq - b.seq; }); }
+function availableCards(){ return sortedCards().filter(function(c){ return c.status === "available"; }); }
+function groups(){
+  var map = {};
+  state.cards.forEach(function(c){
+    var k = denomKey(c.denom);
+    if (!map[k]) map[k] = { denom: c.denom, available: 0, extracted: 0, availableMoney: 0, allMoney: 0 };
+    var g = map[k], v = c.denom || 0;
+    g.allMoney += v;
+    if (c.status === "available"){ g.available++; g.availableMoney += v; } else { g.extracted++; }
+  });
+  return Object.keys(map).map(function(k){ return map[k]; }).sort(function(a,b){
+    if (a.denom == null) return 1; if (b.denom == null) return -1; return a.denom - b.denom;
+  });
+}
+
+function renderStats(){
+  var avail = availableCards();
+  var extracted = state.cards.filter(function(c){ return c.status === "extracted"; });
+  var availMoney = avail.reduce(function(s,c){ return s + (c.denom || 0); }, 0);
+  var allMoney = state.cards.reduce(function(s,c){ return s + (c.denom || 0); }, 0);
+  $("statAvailable").textContent = avail.length;
+  $("statAvailableMoney").textContent = money(availMoney);
+  $("statExtracted").textContent = extracted.length;
+  $("statAllMoney").textContent = money(allMoney);
+  $("statAll").textContent = state.cards.length;
+  $("topSummary").innerHTML = "未提取 " + avail.length + " 张 · <strong>" + money(availMoney) + "</strong>";
+  var gs = groups();
+  $("groupList").innerHTML = gs.length ? gs.map(function(g){
+    return '<div class="group-row"><div><div class="group-name">' + esc(denomLabel(g.denom)) + '</div>' +
+      '<div class="group-sub">未提取 ' + g.available + ' 张 · 已提取 ' + g.extracted + ' 张</div></div>' +
+      '<div class="group-money">' + money(g.availableMoney) + '<div class="group-sub">全部 ' + money(g.allMoney) + '</div></div></div>';
+  }).join("") : '<div class="empty">还没有库存，去「导入」页粘贴卡号卡密添加第一批卡。</div>';
+  $("settingsStats").innerHTML =
+    '<div class="setting-row"><span>库存总数</span><b>' + state.cards.length + ' 张</b></div>' +
+    '<div class="setting-row"><span>未提取</span><b>' + avail.length + ' 张 · ' + money(availMoney) + '</b></div>' +
+    '<div class="setting-row"><span>已提取</span><b>' + extracted.length + ' 张</b></div>' +
+    '<div class="setting-row"><span>全部库存总面值</span><b>' + money(allMoney) + '</b></div>';
+  // 面额筛选下拉
+  var sel = $("denomFilter"), cur = ui.denomFilter;
+  var opts = '<option value="all">全部面额</option>' + gs.map(function(g){
+    return '<option value="' + denomKey(g.denom) + '">' + esc(denomLabel(g.denom)) + '</option>';
+  }).join("");
+  sel.innerHTML = opts;
+  sel.value = Array.prototype.some.call(sel.options, function(o){ return o.value === cur; }) ? cur : "all";
+  ui.denomFilter = sel.value;
+  Array.prototype.forEach.call($("statusSeg").children, function(b){
+    var n = b.dataset.status === "all" ? state.cards.length :
+      state.cards.filter(function(c){ return c.status === b.dataset.status; }).length;
+    b.textContent = (b.dataset.status === "all" ? "全部 " : b.dataset.status === "available" ? "未提取 " : "已提取 ") + n;
+    b.classList.toggle("on", b.dataset.status === ui.statusFilter);
+  });
+}
+
+function renderList(){
+  var q = ui.search.trim().toLowerCase();
+  var list = sortedCards().filter(function(c){
+    if (ui.statusFilter !== "all" && c.status !== ui.statusFilter) return false;
+    if (ui.denomFilter !== "all" && denomKey(c.denom) !== ui.denomFilter) return false;
+    if (q && c.number.toLowerCase().indexOf(q) < 0 && c.password.toLowerCase().indexOf(q) < 0) return false;
+    return true;
+  });
+  $("listCount").textContent = "显示 " + list.length + " 张";
+  if (!list.length){
+    $("cardList").innerHTML = '<div class="card empty">' +
+      (state.cards.length ? "没有符合条件的卡。" : "还没有库存，去「导入」页添加第一批卡。") + '</div>';
+    return;
+  }
+  $("cardList").innerHTML = list.map(function(c){
+    var isAvail = c.status === "available";
+    return '<div class="card card-item">' +
+      '<div class="card-top"><span class="denom-badge">' + esc(denomLabel(c.denom)) + '</span>' +
+      '<span class="status ' + c.status + '">' + (isAvail ? "未提取" : "已提取") + '</span></div>' +
+      '<div class="kv"><span class="k">卡号</span><span class="v">' + esc(c.number) + '</span></div>' +
+      '<div class="kv"><span class="k">卡密</span><span class="v">' + (isAvail ? "••••••" : esc(c.password)) + '</span></div>' +
+      '<div class="actions">' +
+      (isAvail
+        ? '<button class="btn small accent-soft" data-action="extract-one" data-id="' + c.id + '">提取这张</button>'
+        : '<button class="btn small" data-action="restore" data-id="' + c.id + '">恢复未提取</button>') +
+      '<button class="btn small" data-action="edit-denom" data-id="' + c.id + '">' + (c.denom == null ? "补面额" : "改面额") + '</button>' +
+      '<button class="btn small danger" data-action="delete" data-id="' + c.id + '">删除</button>' +
+      '</div></div>';
+  }).join("");
+}
+
+function extractPool(){
+  return availableCards().filter(function(c){
+    return ui.extractDenom === "all" || denomKey(c.denom) === ui.extractDenom;
+  });
+}
+function renderExtract(){
+  $("qtyValue").textContent = ui.qty;
+  $("quickQty").innerHTML = [1,2,4,5,10].map(function(n){
+    return '<button class="chip' + (ui.qty === n ? " on" : "") + '" data-qty="' + n + '">' + n + ' 张</button>';
+  }).join("");
+  var avail = availableCards();
+  var byKey = {};
+  avail.forEach(function(c){ var k = denomKey(c.denom); byKey[k] = (byKey[k] || 0) + 1; });
+  var gs = groups().filter(function(g){ return byKey[denomKey(g.denom)]; });
+  if (ui.extractDenom !== "all" && !byKey[ui.extractDenom]) ui.extractDenom = "all";
+  var html = '<button class="chip' + (ui.extractDenom === "all" ? " on" : "") + '" data-extract-denom="all">全部面额（剩 ' + avail.length + '）</button>';
+  html += gs.map(function(g){
+    var k = denomKey(g.denom);
+    return '<button class="chip' + (ui.extractDenom === k ? " on" : "") + '" data-extract-denom="' + k + '">' +
+      esc(denomLabel(g.denom)) + '（剩 ' + byKey[k] + '）</button>';
+  }).join("");
+  $("extractDenoms").innerHTML = html;
+  var pool = extractPool();
+  var enough = pool.length >= ui.qty && ui.qty > 0;
+  $("extractBtn").disabled = !enough;
+  $("extractBtn").textContent = enough ? "提取 " + ui.qty + " 张" : "库存不足";
+  $("extractHint").textContent = avail.length
+    ? "当前选择可提取 " + pool.length + " 张" + (enough ? "，预计面值 " + money(pool.slice(0, ui.qty).reduce(function(s,c){ return s + (c.denom || 0); }, 0)) + "。" : "，不够提取 " + ui.qty + " 张。")
+    : "还没有未提取的卡，先去「导入」页添加。";
+}
+
+function parseDenomToken(tok){
+  var s = String(tok).replace(/[¥￥]/g, "").replace(/元$/, "").trim();
+  if (!s) return null;
+  var n = Number(s);
+  return (isFinite(n) && n > 0) ? Math.round(n * 100) / 100 : NaN;
+}
+function batchDenomValue(){
+  var custom = $("customDenom").value.trim();
+  if (custom){
+    var n = parseDenomToken(custom);
+    return isNaN(n) ? NaN : n;
+  }
+  return ui.batchDenomTouched ? ui.batchDenom : null;
+}
+function parseImport(){
+  var text = $("importText").value;
+  var batch = batchDenomValue();
+  var existing = {};
+  state.cards.forEach(function(c){ existing[c.number] = true; });
+  var seen = {}, valid = [], dupExisting = 0, dupBatch = 0, errors = [];
+  text.split(/\r?\n/).forEach(function(raw, i){
+    var line = raw.trim();
+    if (!line) return;
+    var tokens = line.split(/[\s,，;；、]+/).filter(Boolean);
+    if (tokens.length < 2 || tokens.length > 3){
+      errors.push({ line: i + 1, text: raw, reason: "需要卡号和卡密，可选第三列面额" }); return;
+    }
+    var denom = batch;
+    if (tokens.length === 3){
+      denom = parseDenomToken(tokens[2]);
+      if (denom == null || isNaN(denom)){
+        errors.push({ line: i + 1, text: raw, reason: "面额格式不对" }); return;
+      }
+    }
+    if (isNaN(batch) && tokens.length < 3){
+      errors.push({ line: i + 1, text: raw, reason: "整批面额格式不对" }); return;
+    }
+    var number = tokens[0], password = tokens[1];
+    if (existing[number]){ dupExisting++; return; }
+    if (seen[number]){ dupBatch++; return; }
+    seen[number] = true;
+    valid.push({ number: number, password: password, denom: denom });
+  });
+  return { valid: valid, dupExisting: dupExisting, dupBatch: dupBatch, errors: errors, hasText: !!text.trim() };
+}
+function renderImport(){
+  $("batchDenoms").innerHTML =
+    '<button class="chip' + (ui.batchDenomTouched && ui.batchDenom == null ? " on" : "") + '" data-batch-denom="unset">不设置</button>' +
+    PRESETS.map(function(p){
+      return '<button class="chip' + (ui.batchDenomTouched && ui.batchDenom === p ? " on" : "") + '" data-batch-denom="' + p + '">' + money(p) + '</button>';
+    }).join("");
+  var r = parseImport();
+  if (!r.hasText){ $("importPreview").innerHTML = ""; $("importBtn").disabled = true; $("importBtn").textContent = "导入到库存"; return; }
+  var html = '<div class="preview-grid">' +
+    '<div class="preview-box"><b>' + r.valid.length + '</b><span>可导入</span></div>' +
+    '<div class="preview-box"><b>' + (r.dupExisting + r.dupBatch) + '</b><span>重复跳过</span></div>' +
+    '<div class="preview-box"><b>' + r.errors.length + '</b><span>格式错误</span></div>' +
+    '<div class="preview-box"><b>' + money(r.valid.reduce(function(s,c){ return s + (c.denom || 0); }, 0)) + '</b><span>导入总面值</span></div></div>';
+  if (r.dupExisting || r.dupBatch){
+    html += '<p class="hint">重复卡号：库存已有 ' + r.dupExisting + ' 张，本次粘贴内重复 ' + r.dupBatch + ' 张，都会跳过。</p>';
+  }
+  if (r.errors.length){
+    html += '<div class="error-list">以下行不会导入：<ul>' + r.errors.slice(0, 20).map(function(e){
+      return '<li>第 ' + e.line + ' 行：' + esc(e.text) + '（' + esc(e.reason) + '）</li>';
+    }).join("") + (r.errors.length > 20 ? '<li>……还有 ' + (r.errors.length - 20) + ' 行</li>' : "") + '</ul></div>';
+  }
+  $("importPreview").innerHTML = html;
+  $("importBtn").disabled = !r.valid.length;
+  $("importBtn").textContent = r.valid.length ? "导入 " + r.valid.length + " 张到库存" : "没有可导入的卡";
+}
+
+function renderAll(){ renderStats(); renderList(); renderExtract(); renderImport(); }
+
+function openSheet(id){ $(id).classList.add("open"); }
+function closeSheet(id){ $(id).classList.remove("open"); }
+function askConfirm(title, text, action){
+  $("confirmTitle").textContent = title;
+  $("confirmText").textContent = text;
+  ui.confirmAction = action;
+  openSheet("confirmOverlay");
+}
+function copyText(text, msg){
+  function done(){ toast(msg || "已复制"); }
+  if (navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(text).then(done, function(){ fallback(); });
+  } else fallback();
+  function fallback(){
+    var ta = document.createElement("textarea");
+    ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0";
+    document.body.appendChild(ta); ta.select();
+    try{ document.execCommand("copy"); done(); }catch(e){ toast("复制失败，请长按手动复制"); }
+    document.body.removeChild(ta);
+  }
+}
+function showResult(cards){
+  ui.lastExtracted = cards;
+  $("resultTitle").textContent = "券码信息（共" + cards.length + "张）";
+  $("resultList").innerHTML = cards.map(function(c){
+    return '<div class="result-card">' +
+      '<div class="kv"><span class="k">卡号：</span><span class="v">' + esc(c.number) + '</span>' +
+      '<button class="copy-btn" data-copy="' + esc(c.number) + '">复制</button></div>' +
+      '<div class="kv"><span class="k">卡密：</span><span class="v">' + esc(c.password) + '</span>' +
+      '<button class="copy-btn" data-copy="' + esc(c.password) + '">复制</button></div>' +
+      '<div class="kv"><span class="k">面额：</span><span class="v">' + esc(denomLabel(c.denom)) + '</span></div>' +
+      '<div class="kv"><span class="k">状态：</span><span class="status extracted">已提取</span></div></div>';
+  }).join("");
+  $("resultTotal").textContent = money(cards.reduce(function(s,c){ return s + (c.denom || 0); }, 0));
+  openSheet("resultOverlay");
+}
+function doExtract(cards){
+  var now = new Date().toISOString();
+  cards.forEach(function(c){ c.status = "extracted"; c.extractedAt = now; });
+  if (!save()){
+    cards.forEach(function(c){ c.status = "available"; c.extractedAt = null; });
+    renderAll(); return;
+  }
+  if (navigator.vibrate) navigator.vibrate(12);
+  renderAll();
+  showResult(cards);
+}
+function findCard(id){ return state.cards.filter(function(c){ return c.id === id; })[0]; }
+
+/* 标签切换 */
+var TITLES = { inventory: "库存", extract: "提取", import: "导入", settings: "设置" };
+Array.prototype.forEach.call(document.querySelectorAll(".tab"), function(tab){
+  tab.addEventListener("click", function(){
+    ui.tab = tab.dataset.tab;
+    Array.prototype.forEach.call(document.querySelectorAll(".tab"), function(t){ t.classList.toggle("on", t === tab); });
+    Array.prototype.forEach.call(document.querySelectorAll(".page"), function(p){
+      p.classList.toggle("active", p.id === "page-" + ui.tab);
+    });
+    $("pageTitle").textContent = TITLES[ui.tab];
+    window.scrollTo(0, 0);
+  });
+});
+
+/* 库存操作 */
+$("searchInput").addEventListener("input", function(e){ ui.search = e.target.value; renderList(); });
+$("statusSeg").addEventListener("click", function(e){
+  var b = e.target.closest("[data-status]"); if (!b) return;
+  ui.statusFilter = b.dataset.status; renderStats(); renderList();
+});
+$("denomFilter").addEventListener("change", function(e){ ui.denomFilter = e.target.value; renderList(); });
+$("cardList").addEventListener("click", function(e){
+  var b = e.target.closest("[data-action]"); if (!b) return;
+  var card = findCard(b.dataset.id); if (!card) return;
+  if (b.dataset.action === "extract-one"){
+    if (card.status !== "available"){ toast("这张卡已经提取过了"); return; }
+    doExtract([card]);
+  } else if (b.dataset.action === "restore"){
+    card.status = "available"; card.extractedAt = null;
+    if (save()) toast("已恢复为未提取"); renderAll();
+  } else if (b.dataset.action === "edit-denom"){
+    ui.editCardId = card.id; ui.editDenom = card.denom;
+    $("editCustomDenom").value = "";
+    renderEditDenoms(); openSheet("denomOverlay");
+  } else if (b.dataset.action === "delete"){
+    askConfirm("删除这张卡？", "卡号 " + card.number + " 将从本机库存删除，不能恢复。", function(){
+      state.cards = state.cards.filter(function(c){ return c.id !== card.id; });
+      if (save()) toast("已删除"); renderAll();
+    });
+  }
+});
+function renderEditDenoms(){
+  $("editDenoms").innerHTML =
+    '<button class="chip' + (ui.editDenom == null ? " on" : "") + '" data-edit-denom="unset">不设置</button>' +
+    PRESETS.map(function(p){
+      return '<button class="chip' + (ui.editDenom === p ? " on" : "") + '" data-edit-denom="' + p + '">' + money(p) + '</button>';
+    }).join("");
+}
+$("editDenoms").addEventListener("click", function(e){
+  var b = e.target.closest("[data-edit-denom]"); if (!b) return;
+  ui.editDenom = b.dataset.editDenom === "unset" ? null : Number(b.dataset.editDenom);
+  $("editCustomDenom").value = ""; renderEditDenoms();
+});
+$("saveDenomBtn").addEventListener("click", function(){
+  var card = findCard(ui.editCardId); if (!card) return;
+  var custom = $("editCustomDenom").value.trim();
+  var denom = ui.editDenom;
+  if (custom){
+    denom = parseDenomToken(custom);
+    if (denom == null || isNaN(denom)){ toast("面额格式不对"); return; }
+  }
+  card.denom = denom;
+  if (save()) toast("面额已保存");
+  closeSheet("denomOverlay"); renderAll();
+});
+
+/* 提取 */
+$("qtyMinus").addEventListener("click", function(){ ui.qty = Math.max(1, ui.qty - 1); renderExtract(); });
+$("qtyPlus").addEventListener("click", function(){ ui.qty = Math.min(999, ui.qty + 1); renderExtract(); });
+$("quickQty").addEventListener("click", function(e){
+  var b = e.target.closest("[data-qty]"); if (!b) return;
+  ui.qty = Number(b.dataset.qty); renderExtract();
+});
+$("extractDenoms").addEventListener("click", function(e){
+  var b = e.target.closest("[data-extract-denom]"); if (!b) return;
+  ui.extractDenom = b.dataset.extractDenom; renderExtract();
+});
+$("extractBtn").addEventListener("click", function(){
+  var pool = extractPool();
+  if (pool.length < ui.qty){ toast("库存不足，没有提取任何卡"); renderExtract(); return; }
+  doExtract(pool.slice(0, ui.qty));
+});
+$("resultList").addEventListener("click", function(e){
+  var b = e.target.closest("[data-copy]"); if (!b) return;
+  copyText(b.dataset.copy);
+});
+$("copyAllBtn").addEventListener("click", function(){
+  var text = ui.lastExtracted.map(function(c){
+    return "卡号：" + c.number + "\n卡密：" + c.password + "\n面额：" + denomLabel(c.denom) + "\n状态：已提取";
+  }).join("\n\n");
+  copyText(text, "已复制全部券码");
+});
+
+/* 导入 */
+$("importText").addEventListener("input", renderImport);
+$("customDenom").addEventListener("input", renderImport);
+$("batchDenoms").addEventListener("click", function(e){
+  var b = e.target.closest("[data-batch-denom]"); if (!b) return;
+  ui.batchDenomTouched = true;
+  ui.batchDenom = b.dataset.batchDenom === "unset" ? null : Number(b.dataset.batchDenom);
+  $("customDenom").value = ""; renderImport();
+});
+$("importBtn").addEventListener("click", function(){
+  var r = parseImport();
+  if (!r.valid.length){ toast("没有可导入的卡"); return; }
+  var now = new Date().toISOString();
+  r.valid.forEach(function(v){
+    state.cards.push({ id: uid(), number: v.number, password: v.password, denom: v.denom,
+      status: "available", seq: state.nextSeq++, createdAt: now, extractedAt: null });
+  });
+  if (!save()){
+    state.cards = state.cards.slice(0, state.cards.length - r.valid.length);
+    renderAll(); return;
+  }
+  if (navigator.vibrate) navigator.vibrate(12);
+  toast("成功导入 " + r.valid.length + " 张" +
+    (r.dupExisting + r.dupBatch ? "，跳过重复 " + (r.dupExisting + r.dupBatch) + " 张" : ""));
+  $("importText").value = "";
+  renderAll();
+});
+
+/* 设置：备份 */
+$("exportBtn").addEventListener("click", function(){
+  var payload = { app: "maoxiang-inventory", version: 1, exportedAt: new Date().toISOString(),
+    cards: sortedCards().map(function(c){
+      return { number: c.number, password: c.password, denom: c.denom, status: c.status,
+        seq: c.seq, createdAt: c.createdAt, extractedAt: c.extractedAt };
+    }) };
+  var blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+  var a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "maoxiang-backup-" + new Date().toISOString().slice(0, 10) + ".json";
+  document.body.appendChild(a); a.click(); document.body.removeChild(a);
+  setTimeout(function(){ URL.revokeObjectURL(a.href); }, 4000);
+  toast("备份已导出，请妥善保存");
+});
+$("importBackupBtn").addEventListener("click", function(){ $("backupFile").click(); });
+$("backupFile").addEventListener("change", function(e){
+  var file = e.target.files[0]; e.target.value = "";
+  if (!file) return;
+  var reader = new FileReader();
+  reader.onload = function(){
+    try{
+      var data = JSON.parse(String(reader.result));
+      var cards = Array.isArray(data) ? data : data.cards;
+      if (!Array.isArray(cards)) throw new Error("bad");
+      var clean = cards.filter(function(c){ return c && c.number && c.password; }).map(function(c){
+        var d = (c.denom == null || c.denom === "") ? null : Number(c.denom);
+        return { number: String(c.number), password: String(c.password),
+          denom: (d != null && isFinite(d) && d > 0) ? d : null,
+          status: c.status === "extracted" ? "extracted" : "available",
+          createdAt: c.createdAt || null, extractedAt: c.extractedAt || null };
+      });
+      if (!clean.length){ toast("备份文件里没有可导入的卡"); return; }
+      ui.pendingBackup = clean;
+      $("backupInfo").textContent = "备份里有 " + clean.length + " 张卡。合并导入会跳过本机已有的重复卡号；覆盖会先清空当前库存。";
+      openSheet("backupOverlay");
+    }catch(err){ toast("备份文件格式不对，无法导入"); }
+  };
+  reader.readAsText(file);
+});
+function applyBackup(overwrite){
+  var incoming = ui.pendingBackup || [];
+  if (overwrite) state.cards = [];
+  var existing = {};
+  state.cards.forEach(function(c){ existing[c.number] = true; });
+  var added = 0, skipped = 0, now = new Date().toISOString();
+  incoming.forEach(function(v){
+    if (existing[v.number]){ skipped++; return; }
+    existing[v.number] = true; added++;
+    state.cards.push({ id: uid(), number: v.number, password: v.password, denom: v.denom,
+      status: v.status, seq: state.nextSeq++, createdAt: v.createdAt || now, extractedAt: v.extractedAt });
+  });
+  ui.pendingBackup = null;
+  closeSheet("backupOverlay");
+  if (save()) toast("导入完成：新增 " + added + " 张" + (skipped ? "，跳过重复 " + skipped + " 张" : ""));
+  renderAll();
+}
+$("backupMergeBtn").addEventListener("click", function(){ applyBackup(false); });
+$("backupOverwriteBtn").addEventListener("click", function(){
+  closeSheet("backupOverlay");
+  askConfirm("覆盖当前库存？", "当前本机库存会被备份内容替换，不能恢复。建议先导出一份当前备份。", function(){
+    applyBackup(true);
+  });
+});
+$("clearBtn").addEventListener("click", function(){
+  if (!state.cards.length){ toast("库存已经是空的"); return; }
+  askConfirm("清空全部库存？", "本机 " + state.cards.length + " 张卡会全部删除，不能恢复。建议先导出备份。", function(){
+    state.cards = []; state.nextSeq = 1;
+    if (save()) toast("库存已清空"); renderAll();
+  });
+});
+
+/* 弹窗关闭与确认 */
+document.addEventListener("click", function(e){
+  var c = e.target.closest("[data-close]");
+  if (c) closeSheet(c.dataset.close);
+  if (e.target.classList && e.target.classList.contains("overlay")) e.target.classList.remove("open");
+});
+$("confirmYesBtn").addEventListener("click", function(){
+  closeSheet("confirmOverlay");
+  if (ui.confirmAction){ var fn = ui.confirmAction; ui.confirmAction = null; fn(); }
+});
+
+/* 安装提示（Android / 桌面 Chrome、Edge） */
+var deferredInstall = null;
+window.addEventListener("beforeinstallprompt", function(e){
+  e.preventDefault(); deferredInstall = e; $("installBtn").hidden = false;
+});
+$("installBtn").addEventListener("click", function(){
+  if (!deferredInstall) return;
+  deferredInstall.prompt();
+  deferredInstall.userChoice.then(function(){ deferredInstall = null; $("installBtn").hidden = true; });
+});
+
+/* Service Worker：离线缓存应用外壳，不碰库存数据 */
+if ("serviceWorker" in navigator){
+  window.addEventListener("load", function(){
+    navigator.serviceWorker.register("sw.js").then(function(reg){
+      reg.addEventListener("updatefound", function(){
+        var worker = reg.installing;
+        if (!worker) return;
+        worker.addEventListener("statechange", function(){
+          if (worker.state === "installed" && navigator.serviceWorker.controller){
+            toast("新版本已准备好，下次打开生效");
+          }
+        });
+      });
+    }).catch(function(){ /* 注册失败不影响在线使用 */ });
+  });
+}
+
+load();
+renderAll();
+</script>
+</body>
+</html>
