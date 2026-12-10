@@ -2,7 +2,7 @@
 /* 猫享卡库存 Service Worker
    只缓存应用外壳（页面、清单、图标），不缓存、不上传任何库存数据。
    库存数据保存在 localStorage，更新缓存不会清除库存。 */
-var CACHE_NAME = "maoxiang-shell-v8";
+var CACHE_NAME = "maoxiang-shell-v9";
 var APP_SHELL = [
   "./",
   "./index.html",
@@ -12,7 +12,13 @@ var APP_SHELL = [
 self.addEventListener("install", function (event) {
   event.waitUntil(
     caches.open(CACHE_NAME)
-      .then(function (cache) { return cache.addAll(APP_SHELL); })
+      .then(function (cache) {
+        /* 安装新版时绕过 HTTP 缓存，确保外壳真的是新文件 */
+        var requests = APP_SHELL.map(function (url) {
+          return new Request(url, { cache: "no-store" });
+        });
+        return cache.addAll(requests).catch(function () { return cache.addAll(APP_SHELL); });
+      })
       .then(function () { return self.skipWaiting(); })
   );
 });
@@ -34,9 +40,9 @@ self.addEventListener("fetch", function (event) {
   if (url.origin !== self.location.origin) return;
 
   if (request.mode === "navigate") {
-    /* 页面导航：优先网络拿新版，断网时用缓存外壳 */
+    /* 页面导航：绕过 HTTP 缓存优先网络拿新版（GitHub Pages 有约 10 分钟缓存），断网时用缓存外壳 */
     event.respondWith(
-      fetch(request)
+      fetch(request.url, { cache: "no-store", credentials: "same-origin" })
         .then(function (response) {
           var copy = response.clone();
           caches.open(CACHE_NAME).then(function (cache) { cache.put("./index.html", copy); });
@@ -64,4 +70,8 @@ self.addEventListener("fetch", function (event) {
       });
     })
   );
+});
+
+self.addEventListener("message", function (event) {
+  if (event.data && event.data.type === "SKIP_WAITING") self.skipWaiting();
 });
