@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>猫享卡库存</title>
 <meta name="description" content="猫享卡库存管理：离线使用，库存只保存在本机。">
 <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f2f2f7">
@@ -29,11 +29,14 @@
   }
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+html,body,main,.sheet,.overlay,button,input,select,textarea{touch-action:pan-y}
 html,body{margin:0;padding:0;background:var(--bg);color:var(--text);
   font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Helvetica Neue",Arial,sans-serif;
   font-size:17px;line-height:1.45}
-body{min-height:100dvh;overflow-x:hidden}
+body{min-height:100dvh;width:100%;max-width:100vw;overflow-x:hidden;overscroll-behavior-x:none}
 button,input,select,textarea{font:inherit;color:inherit}
+input,select,textarea{font-size:16px}
 button{cursor:pointer}
 .topbar{position:fixed;inset:0 0 auto 0;z-index:30;padding:calc(env(safe-area-inset-top) + 10px) 20px 10px;
   background:var(--bar);backdrop-filter:saturate(180%) blur(20px);-webkit-backdrop-filter:saturate(180%) blur(20px);
@@ -41,7 +44,7 @@ button{cursor:pointer}
 .topbar h1{font-size:1.65rem;line-height:1.1;margin:0;letter-spacing:-.02em}
 .top-summary{color:var(--muted);font-size:.92rem;text-align:right;white-space:nowrap}
 .top-summary strong{color:var(--accent);font-size:1.02rem}
-main{max-width:760px;margin:0 auto;padding:calc(env(safe-area-inset-top) + 82px) 16px calc(env(safe-area-inset-bottom) + 104px)}
+main{width:100%;max-width:760px;margin:0 auto;overflow-x:hidden;padding:calc(env(safe-area-inset-top) + 82px) 16px calc(env(safe-area-inset-bottom) + 104px)}
 .page{display:none}.page.active{display:block;animation:fade .18s ease}
 @keyframes fade{from{opacity:.35;transform:translateY(3px)}to{opacity:1;transform:none}}
 .card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:18px;margin:0 0 14px}
@@ -72,7 +75,7 @@ select{flex:1;min-width:0;background:var(--surface);border:1px solid var(--line)
 .denom-badge{background:var(--accent-soft);color:var(--accent);font-weight:800;border-radius:999px;padding:4px 11px;font-size:.92rem}
 .status{font-weight:750;font-size:.94rem}.status.available{color:var(--green)}.status.extracted{color:var(--accent)}
 .kv{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:7px 0}
-.kv .k{color:var(--muted);white-space:nowrap}.kv .v{font-weight:700;word-break:break-all;text-align:right;font-variant-numeric:tabular-nums}
+.kv .k{color:var(--muted);white-space:nowrap}.kv .v{font-weight:700;min-width:0;overflow-wrap:anywhere;word-break:break-all;text-align:right;font-variant-numeric:tabular-nums}
 .actions{display:flex;flex-wrap:wrap;gap:9px;margin-top:13px}
 .btn{border:0;border-radius:14px;padding:12px 16px;min-height:48px;font-weight:750;background:var(--surface2);color:var(--text)}
 .btn.primary{background:var(--accent);color:#fff;width:100%;font-size:1.08rem;min-height:56px;border-radius:16px}
@@ -94,6 +97,7 @@ textarea:focus,.search:focus,select:focus,input:focus{outline:2px solid var(--ac
 .preview-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
 .preview-box{background:var(--surface2);border-radius:15px;padding:13px;text-align:center}
 .preview-box b{display:block;font-size:1.45rem}.preview-box span{color:var(--muted);font-size:.88rem}
+.denom-breakdown{margin-top:12px;padding:12px 14px;border-radius:15px;background:var(--accent-soft);color:var(--text);font-weight:700;line-height:1.6;overflow-wrap:anywhere}
 .error-list{margin:14px 0 0;padding:13px 15px;border-radius:15px;background:rgba(217,45,32,.09);color:var(--red);font-size:.92rem;word-break:break-all}
 .error-list ul{margin:7px 0 0;padding-left:20px}
 .tabbar{position:fixed;inset:auto 0 0 0;z-index:30;display:grid;grid-template-columns:repeat(4,1fr);
@@ -184,8 +188,8 @@ textarea:focus,.search:focus,select:focus,input:focus{outline:2px solid var(--ac
   <section class="page" id="page-import">
     <div class="card">
       <div class="field-label">批量粘贴卡号卡密</div>
-      <textarea id="importText" placeholder="每行一张，例如：&#10;卡号 卡密&#10;卡号,卡密,50&#10;卡号	卡密	¥50"></textarea>
-      <p class="hint">每行一张卡。卡号和卡密可用空格、Tab、逗号、中文逗号或分号分隔；第三列可写面额，如 50、¥50、50元。逐行面额优先于整批面额。</p>
+      <textarea id="importText" placeholder="可按面额分段粘贴，例如：&#10;面值100&#10;1111111111111111 111111&#10;2222222222222222 222222&#10;面值200&#10;3333333333333333 333333"></textarea>
+      <p class="hint">可直接粘贴带面额标题的分段文本，如「面值100」下面跟卡号卡密、「面值200」下面再跟卡号卡密，系统会自动识别每段面额。也支持面额100、100面值、¥100、100元等标题。卡号和卡密可用空格、Tab、逗号、中文逗号或分号分隔；第三列面额优先于标题面额，整批面额只在没有标题和第三列时使用。</p>
       <div class="field-label">整批面额</div>
       <div class="quick" id="batchDenoms" style="justify-content:flex-start;margin-top:0"></div>
       <input class="text-input" id="customDenom" type="number" inputmode="decimal" min="0" step="any" placeholder="自定义整批面额（元），不填则用上面选择" style="margin-top:12px">
@@ -467,6 +471,25 @@ function parseDenomToken(tok){
   var n = Number(s);
   return (isFinite(n) && n > 0) ? Math.round(n * 100) / 100 : NaN;
 }
+function parseDenomHeader(line){
+  var s = String(line).trim();
+  var count = "(?:\\s*[（(]?\\s*\\d+\\s*张\\s*[)）]?)?";
+  var patterns = [
+    new RegExp("^(?:面值|面额)\\s*[:：]?\\s*[¥￥]?\\s*(\\d+(?:\\.\\d+)?)\\s*(?:元)?" + count + "$"),
+    new RegExp("^[¥￥]\\s*(\\d+(?:\\.\\d+)?)\\s*(?:元)?" + count + "$"),
+    new RegExp("^(\\d+(?:\\.\\d+)?)\\s*(?:元)?\\s*(?:面值|面额)" + count + "$"),
+    new RegExp("^(\\d+(?:\\.\\d+)?)\\s*元" + count + "$")
+  ];
+  for (var i = 0; i < patterns.length; i++){
+    var m = s.match(patterns[i]);
+    if (m){
+      var n = Number(m[1]);
+      if (isFinite(n) && n > 0 && n <= 100000) return Math.round(n * 100) / 100;
+      return NaN;
+    }
+  }
+  return null;
+}
 function batchDenomValue(){
   var custom = $("customDenom").value.trim();
   if (custom){
@@ -481,21 +504,33 @@ function parseImport(){
   var existing = {};
   state.cards.forEach(function(c){ existing[c.number] = true; });
   var seen = {}, valid = [], dupExisting = 0, dupBatch = 0, errors = [];
+  var headerDenom = null;
   text.split(/\r?\n/).forEach(function(raw, i){
     var line = raw.trim();
     if (!line) return;
+    var header = parseDenomHeader(line);
+    if (header != null){
+      if (isNaN(header)){
+        errors.push({ line: i + 1, text: raw, reason: "面额标题格式不对" }); return;
+      }
+      headerDenom = header;
+      return;
+    }
+    if (/^(面值|面额)/.test(line)){
+      errors.push({ line: i + 1, text: raw, reason: "面额标题格式不对" }); return;
+    }
     var tokens = line.split(/[\s,，;；、]+/).filter(Boolean);
     if (tokens.length < 2 || tokens.length > 3){
       errors.push({ line: i + 1, text: raw, reason: "需要卡号和卡密，可选第三列面额" }); return;
     }
-    var denom = batch;
+    var denom = headerDenom != null ? headerDenom : batch;
     if (tokens.length === 3){
       denom = parseDenomToken(tokens[2]);
       if (denom == null || isNaN(denom)){
         errors.push({ line: i + 1, text: raw, reason: "面额格式不对" }); return;
       }
     }
-    if (isNaN(batch) && tokens.length < 3){
+    if (isNaN(batch) && tokens.length < 3 && headerDenom == null){
       errors.push({ line: i + 1, text: raw, reason: "整批面额格式不对" }); return;
     }
     var number = tokens[0], password = tokens[1];
@@ -519,6 +554,20 @@ function renderImport(){
     '<div class="preview-box"><b>' + (r.dupExisting + r.dupBatch) + '</b><span>重复跳过</span></div>' +
     '<div class="preview-box"><b>' + r.errors.length + '</b><span>格式错误</span></div>' +
     '<div class="preview-box"><b>' + money(r.valid.reduce(function(s,c){ return s + (c.denom || 0); }, 0)) + '</b><span>导入总面值</span></div></div>';
+  if (r.valid.length){
+    var byDenom = {};
+    r.valid.forEach(function(c){
+      var k = denomKey(c.denom);
+      if (!byDenom[k]) byDenom[k] = { denom: c.denom, count: 0 };
+      byDenom[k].count++;
+    });
+    var parts = Object.keys(byDenom).map(function(k){ return byDenom[k]; }).sort(function(a,b){
+      if (a.denom == null) return 1; if (b.denom == null) return -1; return a.denom - b.denom;
+    }).map(function(g){
+      return esc(denomLabel(g.denom)) + " × " + g.count + "张";
+    });
+    html += '<div class="denom-breakdown">按面额：' + parts.join(" · ") + '</div>';
+  }
   if (r.dupExisting || r.dupBatch){
     html += '<p class="hint">重复卡号：库存已有 ' + r.dupExisting + ' 张，本次粘贴内重复 ' + r.dupBatch + ' 张，都会跳过。</p>';
   }
@@ -536,9 +585,12 @@ function renderAll(){ renderStats(); renderList(); renderExtract(); renderImport
 
 function openSheet(id){ $(id).classList.add("open"); }
 function closeSheet(id){ $(id).classList.remove("open"); }
-function askConfirm(title, text, action){
+function askConfirm(title, text, action, yesLabel, danger){
   $("confirmTitle").textContent = title;
   $("confirmText").textContent = text;
+  var yes = $("confirmYesBtn");
+  yes.textContent = yesLabel || "确认";
+  yes.style.background = danger === false ? "var(--accent)" : "var(--red)";
   ui.confirmAction = action;
   openSheet("confirmOverlay");
 }
@@ -609,7 +661,14 @@ $("cardList").addEventListener("click", function(e){
   var card = findCard(b.dataset.id); if (!card) return;
   if (b.dataset.action === "extract-one"){
     if (card.status !== "available"){ toast("这张卡已经提取过了"); return; }
-    doExtract([card]);
+    var tail = card.number.length > 4 ? card.number.slice(-4) : card.number;
+    askConfirm("确认提取这张卡？",
+      "面额：" + denomLabel(card.denom) + "；卡号尾号：****" + tail + "。确认后状态将变为「已提取」，并显示完整卡号和卡密。",
+      function(){
+        var fresh = findCard(card.id);
+        if (!fresh || fresh.status !== "available"){ toast("这张卡已经提取过了"); renderAll(); return; }
+        doExtract([fresh]);
+      }, "确认提取", false);
   } else if (b.dataset.action === "restore"){
     card.status = "available"; card.extractedAt = null;
     if (save()) toast("已恢复为未提取"); renderAll();
@@ -779,8 +838,14 @@ $("clearBtn").addEventListener("click", function(){
 /* 弹窗关闭与确认 */
 document.addEventListener("click", function(e){
   var c = e.target.closest("[data-close]");
-  if (c) closeSheet(c.dataset.close);
-  if (e.target.classList && e.target.classList.contains("overlay")) e.target.classList.remove("open");
+  if (c){
+    closeSheet(c.dataset.close);
+    if (c.dataset.close === "confirmOverlay") ui.confirmAction = null;
+  }
+  if (e.target.classList && e.target.classList.contains("overlay")){
+    e.target.classList.remove("open");
+    if (e.target.id === "confirmOverlay") ui.confirmAction = null;
+  }
 });
 $("confirmYesBtn").addEventListener("click", function(){
   closeSheet("confirmOverlay");
@@ -814,6 +879,15 @@ if ("serviceWorker" in navigator){
     }).catch(function(){ /* 注册失败不影响在线使用 */ });
   });
 }
+
+/* 固定页面：禁止双指缩放、双击缩放和 iOS 手势缩放，保留纵向滚动 */
+["gesturestart", "gesturechange", "gestureend"].forEach(function(type){
+  document.addEventListener(type, function(e){ e.preventDefault(); }, { passive: false });
+});
+document.addEventListener("dblclick", function(e){ e.preventDefault(); }, { passive: false });
+document.addEventListener("touchmove", function(e){
+  if (e.touches && e.touches.length > 1) e.preventDefault();
+}, { passive: false });
 
 load();
 renderAll();
