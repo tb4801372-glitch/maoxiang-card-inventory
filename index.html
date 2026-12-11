@@ -107,6 +107,14 @@ select{flex:1;min-width:0;background:var(--surface);border:1px solid var(--line)
 .quick{display:flex;flex-wrap:wrap;gap:9px;justify-content:center;margin:16px 0 4px}
 .chip{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:10px 17px;min-height:44px;font-weight:700}
 .chip.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.chip.edit-chip{display:inline-flex;align-items:center;gap:7px;padding:7px 8px 7px 17px}
+.chip-name{border:0;background:transparent;color:inherit;font:inherit;padding:4px 0;min-height:30px}
+.chip-x{border:0;background:var(--surface2);color:var(--muted);width:28px;height:28px;border-radius:50%;font-size:1rem;line-height:1;flex:0 0 auto}
+.chip.on .chip-x{background:rgba(255,255,255,.25);color:#fff}
+.import-edit-row{display:flex;align-items:center;justify-content:flex-end;gap:10px;margin-top:4px}
+.import-edit-row .hint{flex:1;margin:0}
+.import-add-btn{margin-top:10px}
+.import-add-btn[hidden]{display:none}
 .field-label{font-weight:750;margin:18px 0 9px}.field-label:first-child{margin-top:0}
 textarea{width:100%;min-height:190px;resize:vertical;border:1px solid var(--line);border-radius:16px;background:var(--surface);padding:15px;outline:none;line-height:1.55}
 textarea:focus,.search:focus,select:focus,input:focus{outline:2px solid var(--accent-soft);border-color:var(--accent)}
@@ -348,13 +356,19 @@ body.locked>*:not(#lockScreen){pointer-events:none!important}
       <p class="hint">支持「面值100」等分段标题；第三列面额优先于标题，整批面额只作兜底。</p>
       <button class="btn import-more-toggle" id="importMoreToggle" type="button" aria-expanded="false" aria-controls="importMorePanel"><span id="importMoreSummary">更多选项（整批面额 / 渠道）</span><span class="collapse-meta"><span id="importMoreToggleLabel">展开</span><span class="chevron" aria-hidden="true">⌄</span></span></button>
       <div class="import-more-panel" id="importMorePanel" hidden>
+      <div class="import-edit-row">
+        <p class="hint" id="importEditHint" hidden>编辑中：点 × 删除快捷选项，只移除快捷入口，不影响已有卡片；点渠道名可改名（会同步改已有卡片）。</p>
+        <button class="btn small" id="importEditToggle" type="button" aria-pressed="false">编辑</button>
+      </div>
       <div class="field-label">整批面额</div>
       <div class="quick" id="batchDenoms" style="justify-content:flex-start;margin-top:0"></div>
       <input class="text-input" id="customDenom" type="number" inputmode="decimal" min="0" step="any" placeholder="自定义整批面额（元），不填则用上面选择" style="margin-top:12px">
+      <button class="btn small accent-soft import-add-btn" id="addDenomPresetBtn" type="button" hidden>+ 添加为常用面额</button>
       <div class="field-label">进货渠道（可选）</div>
       <div class="quick" id="channelChips" style="justify-content:flex-start;margin-top:0"></div>
       <input class="text-input" id="channelInput" type="text" maxlength="20" autocomplete="off" placeholder="自定义渠道，如张三 / 闲鱼 / 某供应商，不填则不设置" style="margin-top:12px">
-      <p class="hint">填了渠道，本批卡都会标记该渠道；点用过的渠道可快速选择。</p>
+      <button class="btn small accent-soft import-add-btn" id="addChannelBtn" type="button" hidden>+ 添加为常用渠道</button>
+      <p class="hint">填了渠道，本批卡都会标记该渠道；点用过的渠道可快速选择。点「编辑」可删除或改名常用面额 / 渠道。</p>
       </div>
       <div id="importPreview"></div>
     </div>
@@ -546,6 +560,17 @@ body.locked>*:not(#lockScreen){pointer-events:none!important}
   </div>
 </div>
 
+<!-- 渠道改名 -->
+<div class="overlay" id="renameChannelOverlay" role="dialog" aria-modal="true">
+  <div class="sheet">
+    <div class="handle"></div>
+    <div class="sheet-head"><h2>改渠道名</h2><button class="close" data-close="renameChannelOverlay" aria-label="关闭">×</button></div>
+    <p class="hint" id="renameChannelInfo" style="margin:0 0 14px"></p>
+    <input class="text-input" id="renameChannelInput" type="text" maxlength="20" autocomplete="off" placeholder="新渠道名" style="margin:0 0 12px">
+    <button class="btn primary" id="saveRenameChannelBtn" type="button">保存</button>
+  </div>
+</div>
+
 <!-- 备份导入方式 -->
 <div class="overlay" id="backupOverlay" role="dialog" aria-modal="true">
   <div class="sheet">
@@ -698,6 +723,7 @@ var LAST_EXTRACT_STORAGE_KEY = "maoxiang_last_extract_v1";
 var RECYCLE_STORAGE_KEY = "maoxiang_recycle_v1";
 var LOG_STORAGE_KEY = "maoxiang_log_v1";
 var CHANNEL_STORAGE_KEY = "maoxiang_channels_v1";
+var DENOM_PRESETS_STORAGE_KEY = "maoxiang_denom_presets_v1";
 var LOG_LIMIT = 1000;
 var RECYCLE_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
 var LIST_PAGE_SIZE = 50;
@@ -707,6 +733,8 @@ var state = { cards: [], nextSeq: 1 };
 var recycle = [];
 var opLog = [];
 var channelHistory = [];
+var hiddenChannels = [];
+var denomPresetPrefs = { added: [], hidden: [] };
 var ui = {
   tab: "inventory", statusFilter: "available", denomFilter: "all", channelFilter: "all", search: "",
   qty: 1, extractDenom: "all", batchDenom: null, batchDenomTouched: false,
@@ -714,6 +742,7 @@ var ui = {
   groupExpanded: false, statsTab: "denom", filterExpanded: false, filterTouched: false,
   auditExpanded: false, lockExpanded: false, exportBackupExpanded: false, importMoreExpanded: false,
   exportMoreFormatsExpanded: false, stocktakeMoreFormatsExpanded: false, exportScope: "all", listLimit: LIST_PAGE_SIZE, recycleLimit: LIST_PAGE_SIZE,
+  importEditMode: false, renameChannelOld: null,
   logFilter: "all", logLimit: LIST_PAGE_SIZE, stocktake: null, stocktakeActual: {}
 };
 function loadUiPrefs(){
@@ -771,7 +800,15 @@ function updateFilterToggle(){
   if (label) label.textContent = filterSummaryText(denomText, channelText);
   applyCollapse("filterToggle", "filterPanel", null, ui.filterExpanded);
 }
-function batchDenomPresets(cards, selected){
+function normalizeDenomPresetList(list){
+  var seen = {}, out = [];
+  (Array.isArray(list) ? list : []).forEach(function(v){
+    var n = Math.round(Number(v) * 100) / 100;
+    if (isFinite(n) && n > 0 && !seen[String(n)]){ seen[String(n)] = true; out.push(n); }
+  });
+  return out;
+}
+function batchDenomPresets(cards, selected, prefs){
   var seen = {}, out = [];
   (cards || []).forEach(function(c){
     if (c && c.denom != null && isFinite(Number(c.denom)) && !seen[String(c.denom)]){
@@ -779,8 +816,43 @@ function batchDenomPresets(cards, selected){
     }
   });
   if (!out.length) out = [100, 200, 300, 500];
-  if (selected != null && isFinite(Number(selected)) && out.indexOf(Number(selected)) < 0) out.push(Number(selected));
+  normalizeDenomPresetList(prefs && prefs.added).forEach(function(n){
+    if (!seen[String(n)]){ seen[String(n)] = true; out.push(n); }
+  });
+  var hidden = {};
+  normalizeDenomPresetList(prefs && prefs.hidden).forEach(function(n){ hidden[String(n)] = true; });
+  out = out.filter(function(n){ return !hidden[String(n)]; });
+  if (selected != null && isFinite(Number(selected)) && !hidden[String(Number(selected))] &&
+      out.indexOf(Number(selected)) < 0) out.push(Number(selected));
   return out.sort(function(a,b){ return a - b; });
+}
+function denomPrefsAfterAdd(prefs, value){
+  var n = Math.round(Number(value) * 100) / 100;
+  return {
+    added: normalizeDenomPresetList(((prefs && prefs.added) || []).concat([n])),
+    hidden: normalizeDenomPresetList(prefs && prefs.hidden).filter(function(x){ return x !== n; })
+  };
+}
+function denomPrefsAfterDelete(prefs, value){
+  var n = Math.round(Number(value) * 100) / 100;
+  return {
+    added: normalizeDenomPresetList(prefs && prefs.added).filter(function(x){ return x !== n; }),
+    hidden: normalizeDenomPresetList(((prefs && prefs.hidden) || []).concat([n]))
+  };
+}
+function loadDenomPresets(){
+  try{
+    var raw = localStorage.getItem(DENOM_PRESETS_STORAGE_KEY);
+    var data = raw ? JSON.parse(raw) : null;
+    denomPresetPrefs = {
+      added: normalizeDenomPresetList(data && data.added),
+      hidden: normalizeDenomPresetList(data && data.hidden)
+    };
+  }catch(e){ denomPresetPrefs = { added: [], hidden: [] }; }
+}
+function saveDenomPresets(){
+  try{ localStorage.setItem(DENOM_PRESETS_STORAGE_KEY, JSON.stringify({
+    version: 1, added: denomPresetPrefs.added, hidden: denomPresetPrefs.hidden })); }catch(e){}
 }
 
 function importMoreSummaryText(batchDenom, channel){
@@ -834,36 +906,77 @@ function channelFilterValue(channel){
   var name = normalizeChannel(channel);
   return name ? "ch:" + encodeURIComponent(name) : "__unset__";
 }
+function normalizeChannelList(list){
+  var out = [];
+  (Array.isArray(list) ? list : []).forEach(function(name){
+    var n = normalizeChannel(name);
+    if (n && out.indexOf(n) < 0) out.push(n);
+  });
+  return out;
+}
 function loadChannels(){
   try{
     var raw = localStorage.getItem(CHANNEL_STORAGE_KEY);
     var data = raw ? JSON.parse(raw) : [];
     var items = Array.isArray(data) ? data : (data && data.channels);
-    channelHistory = [];
-    (Array.isArray(items) ? items : []).forEach(function(name){
-      var n = normalizeChannel(name);
-      if (n && channelHistory.indexOf(n) < 0) channelHistory.push(n);
-    });
-  }catch(e){ channelHistory = []; }
+    channelHistory = normalizeChannelList(items);
+    hiddenChannels = normalizeChannelList(data && !Array.isArray(data) ? data.hidden : []);
+  }catch(e){ channelHistory = []; hiddenChannels = []; }
 }
 function saveChannels(){
-  try{ localStorage.setItem(CHANNEL_STORAGE_KEY, JSON.stringify({ version: 1, channels: channelHistory.slice(0, 50) })); }catch(e){}
+  try{ localStorage.setItem(CHANNEL_STORAGE_KEY, JSON.stringify({
+    version: 2, channels: channelHistory.slice(0, 50), hidden: hiddenChannels.slice(0, 100) })); }catch(e){}
 }
 function rememberChannel(name){
   var n = normalizeChannel(name);
   if (!n) return;
+  /* 再次使用（导入/保存/手动添加）已删除的渠道时，恢复它的快捷入口 */
+  hiddenChannels = hiddenChannels.filter(function(x){ return x !== n; });
   channelHistory = [n].concat(channelHistory.filter(function(x){ return x !== n; })).slice(0, 50);
   saveChannels();
 }
-function knownChannels(){
+function knownChannelNames(history, cards, recycleItems){
   var seen = {}, out = [];
-  channelHistory.concat(state.cards.map(function(c){ return c.channel; }))
-    .concat(recycle.map(function(c){ return c.channel; }))
+  (history || []).concat((cards || []).map(function(c){ return c.channel; }))
+    .concat((recycleItems || []).map(function(c){ return c.channel; }))
     .forEach(function(name){
       var n = normalizeChannel(name);
       if (n && !seen[n]){ seen[n] = true; out.push(n); }
     });
   return out;
+}
+function knownChannels(){
+  return knownChannelNames(channelHistory, state.cards, recycle);
+}
+/* 快捷 chips 用的渠道名单：删掉的渠道不再出现，但卡片/统计/筛选仍保留原渠道 */
+function shortcutChannels(){
+  return knownChannels().filter(function(name){ return hiddenChannels.indexOf(name) < 0; });
+}
+function channelHistoryAfterDelete(history, name){
+  return normalizeChannelList(history).filter(function(x){ return x !== name; });
+}
+function hiddenChannelsAfterDelete(hidden, name){
+  return normalizeChannelList((hidden || []).concat([name]));
+}
+function channelHistoryAfterRename(history, oldName, newName){
+  var out = [], placed = false;
+  normalizeChannelList(history).forEach(function(name){
+    if (name === oldName || name === newName){
+      if (!placed){ out.push(newName); placed = true; }
+    } else out.push(name);
+  });
+  if (!placed) out.unshift(newName);
+  return out.slice(0, 50);
+}
+function renameChannelInCards(cards, oldName, newName){
+  var affected = [];
+  var next = (cards || []).map(function(c){
+    if (normalizeChannel(c.channel) !== oldName) return c;
+    var copy = Object.assign({}, c, { channel: newName });
+    affected.push(copy);
+    return copy;
+  });
+  return { cards: next, affected: affected, count: affected.length };
 }
 function channelStats(cards){
   var map = {};
@@ -1654,9 +1767,19 @@ function parseImport(){
 }
 function renderChannelChips(){
   var current = normalizeChannel($("channelInput").value);
+  if (ui.importEditMode){
+    $("channelChips").innerHTML =
+      '<span class="chip edit-chip' + (!current ? " on" : "") + '">不设置</span>' +
+      shortcutChannels().map(function(name){
+        return '<span class="chip edit-chip' + (current === name ? " on" : "") + '">' +
+          '<button class="chip-name" type="button" data-rename-channel="' + esc(name) + '" aria-label="改渠道名 ' + esc(name) + '">' + esc(name) + '</button>' +
+          '<button class="chip-x" type="button" data-del-channel="' + esc(name) + '" aria-label="删除常用渠道 ' + esc(name) + '">×</button></span>';
+      }).join("");
+    return;
+  }
   $("channelChips").innerHTML =
     '<button class="chip' + (!current ? " on" : "") + '" data-channel-chip="">不设置</button>' +
-    knownChannels().map(function(name){
+    shortcutChannels().map(function(name){
       return '<button class="chip' + (current === name ? " on" : "") + '" data-channel-chip="' + esc(name) + '">' + esc(name) + '</button>';
     }).join("");
 }
@@ -1664,12 +1787,30 @@ function renderImport(){
   var importMoreSummary = $("importMoreSummary");
   if (importMoreSummary) importMoreSummary.textContent =
     importMoreSummaryText(batchDenomValue(), $("channelInput").value);
+  var editToggle = $("importEditToggle");
+  if (editToggle){
+    editToggle.textContent = ui.importEditMode ? "完成" : "编辑";
+    editToggle.setAttribute("aria-pressed", ui.importEditMode ? "true" : "false");
+  }
+  if ($("importEditHint")) $("importEditHint").hidden = !ui.importEditMode;
+  if ($("addDenomPresetBtn")) $("addDenomPresetBtn").hidden = !ui.importEditMode;
+  if ($("addChannelBtn")) $("addChannelBtn").hidden = !ui.importEditMode;
   renderChannelChips();
-  $("batchDenoms").innerHTML =
-    '<button class="chip' + (ui.batchDenomTouched && ui.batchDenom == null ? " on" : "") + '" data-batch-denom="unset">不设置</button>' +
-    batchDenomPresets(state.cards, ui.batchDenomTouched ? ui.batchDenom : null).map(function(p){
-      return '<button class="chip' + (ui.batchDenomTouched && ui.batchDenom === p ? " on" : "") + '" data-batch-denom="' + p + '">' + money(p) + '</button>';
-    }).join("");
+  var denomPresets = batchDenomPresets(state.cards, ui.batchDenomTouched ? ui.batchDenom : null, denomPresetPrefs);
+  if (ui.importEditMode){
+    $("batchDenoms").innerHTML =
+      '<span class="chip edit-chip' + (ui.batchDenomTouched && ui.batchDenom == null ? " on" : "") + '">不设置</span>' +
+      denomPresets.map(function(p){
+        return '<span class="chip edit-chip' + (ui.batchDenomTouched && ui.batchDenom === p ? " on" : "") + '">' + money(p) +
+          '<button class="chip-x" type="button" data-del-denom="' + p + '" aria-label="删除常用面额 ' + money(p) + '">×</button></span>';
+      }).join("");
+  } else {
+    $("batchDenoms").innerHTML =
+      '<button class="chip' + (ui.batchDenomTouched && ui.batchDenom == null ? " on" : "") + '" data-batch-denom="unset">不设置</button>' +
+      denomPresets.map(function(p){
+        return '<button class="chip' + (ui.batchDenomTouched && ui.batchDenom === p ? " on" : "") + '" data-batch-denom="' + p + '">' + money(p) + '</button>';
+      }).join("");
+  }
   var r = parseImport();
   if (!r.hasText){ $("importPreview").innerHTML = ""; $("importBtn").disabled = true; $("importBtn").textContent = "导入到库存"; return; }
   var html = '<div class="preview-grid">' +
@@ -2720,6 +2861,76 @@ $("cardList").addEventListener("click", function(e){
       }, "移入回收站");
   }
 });
+/* 常用面额 / 渠道编辑：删除只移除快捷入口，不改已有卡片；渠道改名同步改卡片 */
+function deleteDenomPreset(value){
+  var n = Number(value);
+  if (!isFinite(n)) return;
+  denomPresetPrefs = denomPrefsAfterDelete(denomPresetPrefs, n);
+  saveDenomPresets();
+  if (ui.batchDenomTouched && ui.batchDenom === n){ ui.batchDenom = null; }
+  toast("已删除常用面额 " + money(n) + "，已有卡片不受影响");
+  renderImport();
+}
+function addDenomPresetFromInput(){
+  var raw = $("customDenom").value.trim();
+  var n = raw ? parseDenomToken(raw) : null;
+  if (n == null || isNaN(n)){ toast("先在上面输入要添加的面额"); return; }
+  var visible = batchDenomPresets(state.cards, null, denomPresetPrefs);
+  denomPresetPrefs = denomPrefsAfterAdd(denomPresetPrefs, n);
+  saveDenomPresets();
+  $("customDenom").value = "";
+  toast(visible.indexOf(n) >= 0 ? "常用面额里已有 " + money(n) : "已添加常用面额 " + money(n));
+  renderImport();
+}
+function deleteChannelShortcut(name){
+  var n = normalizeChannel(name);
+  if (!n) return;
+  channelHistory = channelHistoryAfterDelete(channelHistory, n);
+  hiddenChannels = hiddenChannelsAfterDelete(hiddenChannels, n);
+  saveChannels();
+  if (normalizeChannel($("channelInput").value) === n) $("channelInput").value = "";
+  toast("已删除常用渠道「" + n + "」，已有卡片不受影响");
+  renderImport();
+}
+function addChannelShortcutFromInput(){
+  var n = normalizeChannel($("channelInput").value);
+  if (!n){ toast("先在上面输入要添加的渠道名"); return; }
+  var existed = shortcutChannels().indexOf(n) >= 0;
+  rememberChannel(n);
+  toast(existed ? "常用渠道里已有「" + n + "」" : "已添加常用渠道「" + n + "」");
+  renderImport();
+}
+function openRenameChannel(name){
+  var n = normalizeChannel(name);
+  if (!n) return;
+  ui.renameChannelOld = n;
+  $("renameChannelInput").value = n;
+  var invCount = state.cards.filter(function(c){ return normalizeChannel(c.channel) === n; }).length;
+  var recCount = recycle.filter(function(c){ return normalizeChannel(c.channel) === n; }).length;
+  $("renameChannelInfo").textContent = "把渠道「" + n + "」改成新名字：库存 " + invCount +
+    " 张、回收站 " + recCount + " 张卡会一起改；新名字已有渠道时两边合并。";
+  openSheet("renameChannelOverlay");
+  setTimeout(function(){ $("renameChannelInput").focus(); $("renameChannelInput").select(); }, 260);
+}
+function performRenameChannel(oldName, newName){
+  var prevCards = state.cards, prevRecycle = recycle;
+  var rInv = renameChannelInCards(state.cards, oldName, newName);
+  var rRec = renameChannelInCards(recycle, oldName, newName);
+  state.cards = rInv.cards;
+  recycle = rRec.cards;
+  if ((rInv.count || rRec.count) && !persistInventoryAndRecycle(prevCards, prevRecycle)){
+    renderAll(); return;
+  }
+  channelHistory = channelHistoryAfterRename(channelHistory, oldName, newName);
+  hiddenChannels = hiddenChannels.filter(function(x){ return x !== oldName && x !== newName; });
+  saveChannels();
+  if (normalizeChannel($("channelInput").value) === oldName) $("channelInput").value = newName;
+  if (ui.channelFilter === channelFilterValue(oldName)) ui.channelFilter = channelFilterValue(newName);
+  recordLog("改渠道名", rInv.affected.concat(rRec.affected),
+    oldName + " → " + newName + "（库存 " + rInv.count + " 张，回收站 " + rRec.count + " 张）");
+  toast("渠道已改名：「" + oldName + "」→「" + newName + "」");
+  renderAll();
+}
 function renderEditDenoms(){
   $("editDenoms").innerHTML =
     '<button class="chip' + (ui.editDenom == null ? " on" : "") + '" data-edit-denom="unset">不设置</button>' +
@@ -2759,7 +2970,7 @@ function renderEditChannelChips(){
   var current = normalizeChannel($("editChannelInput").value);
   $("editChannelChips").innerHTML =
     '<button class="chip' + (!current ? " on" : "") + '" data-edit-channel-chip="">不设置</button>' +
-    knownChannels().map(function(name){
+    shortcutChannels().map(function(name){
       return '<button class="chip' + (current === name ? " on" : "") + '" data-edit-channel-chip="' + esc(name) + '">' + esc(name) + '</button>';
     }).join("");
 }
@@ -3379,13 +3590,48 @@ $("ocrCancelBtn").addEventListener("click", function(){
   }
 });
 $("customDenom").addEventListener("input", renderImport);
-$("channelInput").addEventListener("input", renderImport);
+$("channelInput").addEventListener("input", function(){
+  /* 手动打回已删除的渠道名时，恢复它的快捷入口 */
+  var typed = normalizeChannel($("channelInput").value);
+  if (typed && hiddenChannels.indexOf(typed) >= 0) rememberChannel(typed);
+  renderImport();
+});
+$("importEditToggle").addEventListener("click", function(){
+  ui.importEditMode = !ui.importEditMode;
+  renderImport();
+});
+$("addDenomPresetBtn").addEventListener("click", addDenomPresetFromInput);
+$("addChannelBtn").addEventListener("click", addChannelShortcutFromInput);
+$("saveRenameChannelBtn").addEventListener("click", function(){
+  var oldName = ui.renameChannelOld;
+  var newName = normalizeChannel($("renameChannelInput").value);
+  if (!oldName) return;
+  if (!newName){ toast("渠道名不能为空"); return; }
+  closeSheet("renameChannelOverlay");
+  if (newName === oldName){ renderImport(); return; }
+  var invCount = state.cards.filter(function(c){ return normalizeChannel(c.channel) === oldName; }).length;
+  var recCount = recycle.filter(function(c){ return normalizeChannel(c.channel) === oldName; }).length;
+  if (invCount + recCount > 0){
+    askConfirm("改渠道名？",
+      "「" + oldName + "」→「" + newName + "」：库存 " + invCount + " 张、回收站 " + recCount +
+      " 张卡的渠道会一起改" + (knownChannels().indexOf(newName) >= 0 ? "，并与已有「" + newName + "」合并" : "") + "。",
+      function(){ performRenameChannel(oldName, newName); }, "确认改名", false);
+  } else {
+    performRenameChannel(oldName, newName);
+  }
+});
 $("channelChips").addEventListener("click", function(e){
+  var del = e.target.closest("[data-del-channel]");
+  if (del){ deleteChannelShortcut(del.dataset.delChannel); return; }
+  var rename = e.target.closest("[data-rename-channel]");
+  if (rename){ openRenameChannel(rename.dataset.renameChannel); return; }
   var b = e.target.closest("[data-channel-chip]"); if (!b) return;
   $("channelInput").value = b.dataset.channelChip || "";
   renderImport();
 });
 $("batchDenoms").addEventListener("click", function(e){
+  var del = e.target.closest("[data-del-denom]");
+  if (del){ deleteDenomPreset(del.dataset.delDenom); return; }
   var b = e.target.closest("[data-batch-denom]"); if (!b) return;
   ui.batchDenomTouched = true;
   ui.batchDenom = b.dataset.batchDenom === "unset" ? null : Number(b.dataset.batchDenom);
@@ -3733,7 +3979,7 @@ $("installBtn").addEventListener("click", function(){
 });
 
 /* Service Worker：离线缓存应用外壳，不碰库存数据；联网时自动更新到新版 */
-var APP_VERSION = "v19";
+var APP_VERSION = "v20";
 var swRegistration = null;
 var swHadController = ("serviceWorker" in navigator) && !!navigator.serviceWorker.controller;
 var swReloading = false;
@@ -3852,6 +4098,7 @@ document.addEventListener("touchmove", function(e){
 
 loadUiPrefs();
 loadChannels();
+loadDenomPresets();
 load();
 loadRecycle();
 loadLog();
