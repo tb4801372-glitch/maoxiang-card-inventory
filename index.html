@@ -138,6 +138,24 @@ textarea:focus,.search:focus,select:focus,input:focus{outline:2px solid var(--ac
 .danger-zone .btn{width:100%}
 .batch-delete[hidden]{display:none}
 .recycle-entry{width:100%;margin-top:12px}
+.segmented.four{grid-template-columns:repeat(4,1fr)}
+.log-item{padding:14px 16px}
+.log-head{display:flex;justify-content:space-between;gap:12px;align-items:baseline}
+.log-type{font-weight:800}.log-time{color:var(--muted);font-size:.86rem;white-space:nowrap}
+.log-meta{color:var(--muted);font-size:.92rem;margin-top:5px;line-height:1.55;overflow-wrap:anywhere}
+.log-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0 0 14px}
+.log-actions .btn{width:100%}
+#logOverlay,#stocktakeOverlay{z-index:56}
+.stocktake-row{padding:15px 16px}
+.stocktake-grid{display:grid;grid-template-columns:1fr 1fr;gap:7px 14px;margin-top:10px;color:var(--muted);font-size:.92rem}
+.stocktake-grid b{color:var(--text);float:right}
+.stocktake-actual{display:flex;align-items:center;gap:10px;margin-top:13px}
+.stocktake-actual label{color:var(--muted);white-space:nowrap}
+.stocktake-actual input{width:92px;flex:0 0 92px;text-align:center}
+.diff-badge{margin-left:auto;font-weight:800;white-space:nowrap}
+.diff-ok{color:var(--green)}.diff-bad{color:var(--red)}
+.stocktake-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0}
+.stocktake-actions .btn{width:100%}
 .recycle-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0 0 14px}
 .recycle-actions .btn{width:100%}
 .recycle-actions .btn:disabled{opacity:.42;cursor:not-allowed}
@@ -266,6 +284,18 @@ body.locked>*:not(#lockScreen){pointer-events:none!important}
       <button class="btn accent-soft recycle-entry" id="openRecycleBtn" type="button">查看回收站</button>
     </div>
 
+    <div class="section-title"><h2>操作日志</h2><span id="logEntrySummary"></span></div>
+    <div class="card">
+      <p class="hint" style="margin-top:0">记录导入、提取、删除、恢复、导出、备份和盘点等操作，只记张数、面值、面额分布和卡号尾号，不记完整卡号和卡密。最多保留最近 1000 条，超出的旧记录自动删除。</p>
+      <button class="btn accent-soft recycle-entry" id="openLogBtn" type="button">查看操作日志</button>
+    </div>
+
+    <div class="section-title"><h2>盘点对账</h2></div>
+    <div class="card">
+      <p class="hint" style="margin-top:0">按面额生成未提取、已提取、回收站和合计快照，填入实盘未提取张数后自动算差异，可保存盘点记录或导出盘点表。</p>
+      <button class="btn accent-soft recycle-entry" id="openStocktakeBtn" type="button">开始盘点对账</button>
+    </div>
+
     <div class="section-title"><h2>应用锁</h2></div>
     <div class="card" id="lockSettingsCard">
       <p class="hint" style="margin-top:0">开启后，打开小程序或切到后台超时回来时，需要先输入密码（或面容解锁）才能看库存。这是打开小程序时的解锁门，防别人拿手机误看；库存仍保存在本机、不会加密。忘记密码无法找回，只能清除网站数据，库存也会丢，开启前请先导出备份并记住密码。</p>
@@ -304,7 +334,7 @@ body.locked>*:not(#lockScreen){pointer-events:none!important}
 
     <div class="section-title"><h2>备份</h2></div>
     <div class="card">
-      <p class="hint" style="margin-top:0">库存和回收站只保存在这台设备的浏览器里，不上传、不共用。备份包含库存和回收站；换手机前请先导出备份，再在新手机导入。</p>
+      <p class="hint" style="margin-top:0">库存、回收站和操作日志只保存在这台设备的浏览器里，不上传、不共用。备份包含库存、回收站和操作日志；换手机前请先导出备份，再在新手机导入。</p>
       <div class="actions">
         <button class="btn accent-soft" id="exportBtn">导出备份</button>
         <button class="btn" id="importBackupBtn">导入备份</button>
@@ -314,7 +344,7 @@ body.locked>*:not(#lockScreen){pointer-events:none!important}
 
     <div class="section-title"><h2>版本与更新</h2></div>
     <div class="card">
-      <div class="setting-row"><span>当前版本</span><b id="appVersion">v11</b></div>
+      <div class="setting-row"><span>当前版本</span><b id="appVersion">v12</b></div>
       <p class="hint" id="updateStatus" style="margin-top:8px">联网打开小程序时会自动检查更新，发现新版会自动刷新到新版；也可以手动检查。</p>
       <button class="btn accent-soft" id="checkUpdateBtn" type="button" style="width:100%">检查更新</button>
       <p class="hint">更新不会清除本机库存。不要为了更新删除桌面图标，删除可能连本机库存一起丢；如需删除或换手机，请先导出备份。</p>
@@ -415,6 +445,47 @@ body.locked>*:not(#lockScreen){pointer-events:none!important}
   </div>
 </div>
 
+<!-- 操作日志 -->
+<div class="overlay" id="logOverlay" role="dialog" aria-modal="true" aria-labelledby="logTitle">
+  <div class="sheet">
+    <div class="handle"></div>
+    <div class="sheet-head"><h2 id="logTitle">操作日志</h2><button class="close" data-close="logOverlay" aria-label="关闭">×</button></div>
+    <p class="hint" style="margin:0 2px 14px">最多保留最近 1000 条。日志只记卡号尾号，不记完整卡号和卡密；清空日志不会影响库存。</p>
+    <div class="segmented four" id="logFilterSeg" aria-label="日志筛选">
+      <button type="button" data-log-filter="all" class="on">全部</button>
+      <button type="button" data-log-filter="import">导入</button>
+      <button type="button" data-log-filter="extract">提取</button>
+      <button type="button" data-log-filter="deleteRestore">删除恢复</button>
+    </div>
+    <div class="log-actions">
+      <button class="btn accent-soft" id="exportLogBtn" type="button">导出日志 TXT</button>
+      <button class="btn danger" id="clearLogBtn" type="button">清空日志</button>
+    </div>
+    <div class="section-title" style="margin-top:4px"><h2>记录</h2><span id="logListCount"></span></div>
+    <div id="logList"></div>
+    <button class="btn load-more" id="logLoadMoreBtn" type="button" hidden>加载更多</button>
+    <button class="btn" data-close="logOverlay" type="button" style="width:100%">关闭</button>
+  </div>
+</div>
+
+<!-- 盘点对账 -->
+<div class="overlay" id="stocktakeOverlay" role="dialog" aria-modal="true" aria-labelledby="stocktakeTitle">
+  <div class="sheet">
+    <div class="handle"></div>
+    <div class="sheet-head"><h2 id="stocktakeTitle">盘点对账</h2><button class="close" data-close="stocktakeOverlay" aria-label="关闭">×</button></div>
+    <p class="hint" id="stocktakeGeneratedAt" style="margin:0 2px 14px"></p>
+    <div class="card recycle-stats" id="stocktakeSummary"></div>
+    <div id="stocktakeList"></div>
+    <div class="stocktake-actions">
+      <button class="btn" id="refreshStocktakeBtn" type="button">重新生成</button>
+      <button class="btn accent-soft" id="saveStocktakeBtn" type="button">保存盘点记录</button>
+      <button class="btn" id="exportStocktakeTxtBtn" type="button">导出盘点 TXT</button>
+      <button class="btn" id="exportStocktakeExcelBtn" type="button">导出盘点 Excel</button>
+    </div>
+    <button class="btn" data-close="stocktakeOverlay" type="button" style="width:100%">关闭</button>
+  </div>
+</div>
+
 <div class="overlay" id="confirmOverlay" role="dialog" aria-modal="true">
   <div class="sheet">
     <div class="handle"></div>
@@ -491,17 +562,21 @@ var UI_STORAGE_KEY = "maoxiang_ui_v1";
 var LOCK_STORAGE_KEY = "maoxiang_lock_v1";
 var LAST_EXTRACT_STORAGE_KEY = "maoxiang_last_extract_v1";
 var RECYCLE_STORAGE_KEY = "maoxiang_recycle_v1";
+var LOG_STORAGE_KEY = "maoxiang_log_v1";
+var LOG_LIMIT = 1000;
 var RECYCLE_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
 var LIST_PAGE_SIZE = 50;
 var SEARCH_DEBOUNCE_MS = 180;
 var PRESETS = [30, 50, 100, 200, 300, 500];
 var state = { cards: [], nextSeq: 1 };
 var recycle = [];
+var opLog = [];
 var ui = {
   tab: "inventory", statusFilter: "available", denomFilter: "all", search: "",
   qty: 1, extractDenom: "all", batchDenom: null, batchDenomTouched: false,
   editCardId: null, editDenom: null, lastExtracted: [], pendingBackup: null, confirmAction: null,
-  groupExpanded: true, exportScope: "all", listLimit: LIST_PAGE_SIZE, recycleLimit: LIST_PAGE_SIZE
+  groupExpanded: true, exportScope: "all", listLimit: LIST_PAGE_SIZE, recycleLimit: LIST_PAGE_SIZE,
+  logFilter: "all", logLimit: LIST_PAGE_SIZE, stocktake: null, stocktakeActual: {}
 };
 function loadUiPrefs(){
   try{
@@ -761,6 +836,281 @@ function renderRecycle(){
       '<button class="btn small danger" data-recycle-action="purge" data-id="' + c.id + '">彻底删除</button>' +
       '</div></div>';
   }).join("");
+}
+
+
+/* 操作日志：只记尾号，不记完整卡号/卡密；最多保留最近 1000 条 */
+function sanitizeLogText(value, maxLength){
+  return String(value == null ? "" : value)
+    .replace(/\d{8,}/g, "****")
+    .slice(0, maxLength || 240);
+}
+function denomBreakdownSummary(cards){
+  var map = {};
+  (cards || []).forEach(function(c){
+    var k = denomKey(c.denom);
+    if (!map[k]) map[k] = { denom: c.denom, count: 0 };
+    map[k].count++;
+  });
+  return Object.keys(map).map(function(k){ return map[k]; }).sort(function(a,b){
+    if (a.denom == null) return 1; if (b.denom == null) return -1; return a.denom - b.denom;
+  }).map(function(g){ return denomLabel(g.denom) + "×" + g.count; }).join(" · ");
+}
+function createLogEntry(type, cards, note, atIso){
+  var list = cards || [];
+  return {
+    id: uid(),
+    at: atIso || new Date().toISOString(),
+    type: sanitizeLogText(type, 40),
+    count: list.length,
+    total: Math.round(list.reduce(function(sum,c){ return sum + (Number(c.denom) || 0); }, 0) * 100) / 100,
+    breakdown: denomBreakdownSummary(list),
+    tails: list.slice(0, 20).map(function(c){
+      var n = String(c.number || "");
+      return n.length > 4 ? n.slice(-4) : n;
+    }).filter(Boolean),
+    note: sanitizeLogText(note || "", 300)
+  };
+}
+function normalizeLogEntry(entry){
+  if (!entry || typeof entry !== "object") return null;
+  var at = entry.at && !isNaN(Date.parse(entry.at)) ? new Date(entry.at).toISOString() : null;
+  if (!at || !entry.type) return null;
+  var tails = Array.isArray(entry.tails) ? entry.tails.slice(0, 20).map(function(t){
+    var s = String(t || "");
+    return s.length > 4 ? s.slice(-4) : s;
+  }).filter(Boolean) : [];
+  return {
+    id: typeof entry.id === "string" && entry.id ? entry.id : uid(),
+    at: at,
+    type: sanitizeLogText(entry.type, 40),
+    count: Math.max(0, Math.floor(Number(entry.count) || 0)),
+    total: Math.round((Number(entry.total) || 0) * 100) / 100,
+    breakdown: sanitizeLogText(entry.breakdown || "", 240),
+    tails: tails,
+    note: sanitizeLogText(entry.note || "", 300)
+  };
+}
+function capLogEntries(entries, limit){
+  return (entries || []).slice(0, limit || LOG_LIMIT);
+}
+function loadLog(){
+  try{
+    var raw = localStorage.getItem(LOG_STORAGE_KEY);
+    if (!raw){ opLog = []; return; }
+    var data = JSON.parse(raw);
+    var entries = Array.isArray(data) ? data : (data && data.entries);
+    opLog = capLogEntries((Array.isArray(entries) ? entries : [])
+      .map(normalizeLogEntry).filter(function(e){ return !!e; })
+      .sort(function(a,b){ return String(b.at).localeCompare(String(a.at)); }));
+  }catch(e){ opLog = []; }
+}
+function saveLog(){
+  try{
+    localStorage.setItem(LOG_STORAGE_KEY, JSON.stringify({ version: 1, entries: capLogEntries(opLog) }));
+    return true;
+  }catch(e){ return false; }
+}
+function recordLog(type, cards, note){
+  try{
+    var entry = createLogEntry(type, cards, note);
+    opLog = capLogEntries([entry].concat(opLog));
+    saveLog();
+    renderLogSettings();
+    return entry;
+  }catch(e){ return null; /* 日志失败不影响原操作 */ }
+}
+function logFilterGroup(type){
+  if (/导入/.test(type) && !/备份/.test(type)) return "import";
+  if (/提取/.test(type) && !/删除|恢复/.test(type)) return "extract";
+  if (/删除|恢复|回收站|清空/.test(type)) return "deleteRestore";
+  return "other";
+}
+function filteredLogEntries(){
+  if (ui.logFilter === "all") return opLog;
+  return opLog.filter(function(e){ return logFilterGroup(e.type) === ui.logFilter; });
+}
+function buildLogTxt(entries){
+  var lines = ["时间\t操作\t张数\t总面值\t面额分布\t卡号尾号\t备注"];
+  (entries || []).forEach(function(e){
+    lines.push([
+      formatExportDateTime(e.at), e.type, e.count, e.total, e.breakdown || "",
+      (e.tails || []).join("、") + (e.count > (e.tails || []).length ? " 等" + e.count + "张" : ""),
+      e.note || ""
+    ].join("\t"));
+  });
+  return "\ufeff" + lines.join("\r\n") + "\r\n";
+}
+function renderLogSettings(){
+  var summary = $("logEntrySummary"), btn = $("openLogBtn");
+  if (summary) summary.textContent = opLog.length + " 条";
+  if (btn) btn.textContent = "查看操作日志（" + opLog.length + " 条）";
+}
+function renderLog(){
+  renderLogSettings();
+  Array.prototype.forEach.call($("logFilterSeg").children, function(btn){
+    btn.classList.toggle("on", btn.dataset.logFilter === ui.logFilter);
+  });
+  var list = filteredLogEntries();
+  var shown = paginateList(list, ui.logLimit);
+  $("logListCount").textContent = "显示 " + shown.length + " / 共 " + list.length + " 条";
+  var more = $("logLoadMoreBtn");
+  more.hidden = shown.length >= list.length;
+  if (shown.length < list.length) more.textContent = "加载更多（已显示 " + shown.length + " / 共 " + list.length + " 条）";
+  $("exportLogBtn").disabled = !opLog.length;
+  $("clearLogBtn").disabled = !opLog.length;
+  if (!list.length){
+    $("logList").innerHTML = '<div class="card empty">暂无操作记录。</div>';
+    return;
+  }
+  $("logList").innerHTML = shown.map(function(e){
+    var tails = (e.tails || []).join("、");
+    if (e.count > (e.tails || []).length) tails += (tails ? " " : "") + "等" + e.count + "张";
+    return '<div class="card log-item"><div class="log-head"><span class="log-type">' + esc(e.type) + '</span>' +
+      '<span class="log-time">' + esc(formatCardExtractedAt(e.at)) + '</span></div>' +
+      '<div class="log-meta">' + e.count + ' 张 · ' + money(e.total) +
+      (e.breakdown ? ' · ' + esc(e.breakdown) : '') +
+      (tails ? '<br>卡号尾号：' + esc(tails) : '') +
+      (e.note ? '<br>' + esc(e.note) : '') + '</div></div>';
+  }).join("");
+}
+function mergeLogEntries(current, incoming){
+  var seen = {}, merged = [];
+  (current || []).concat(incoming || []).forEach(function(raw){
+    var e = normalizeLogEntry(raw);
+    if (!e) return;
+    var key = [e.at, e.type, e.count, e.total, e.breakdown, (e.tails || []).join(",")].join("|");
+    if (seen[key]) return;
+    seen[key] = true;
+    merged.push(e);
+  });
+  return capLogEntries(merged.sort(function(a,b){ return String(b.at).localeCompare(String(a.at)); }));
+}
+
+/* 盘点对账：按面额汇总未提取/已提取/回收站 */
+function buildStocktake(cards, recycleItems, generatedAtIso){
+  var map = {};
+  function rowFor(denom){
+    var k = denomKey(denom);
+    if (!map[k]) map[k] = {
+      key: k, denom: denom,
+      availableCount: 0, availableTotal: 0,
+      extractedCount: 0, extractedTotal: 0,
+      recycleCount: 0, recycleTotal: 0,
+      totalCount: 0, totalFace: 0
+    };
+    return map[k];
+  }
+  (cards || []).forEach(function(c){
+    var r = rowFor(c.denom), v = Number(c.denom) || 0;
+    if (c.status === "extracted"){ r.extractedCount++; r.extractedTotal += v; }
+    else { r.availableCount++; r.availableTotal += v; }
+    r.totalCount++; r.totalFace += v;
+  });
+  (recycleItems || []).forEach(function(c){
+    var r = rowFor(c.denom), v = Number(c.denom) || 0;
+    r.recycleCount++; r.recycleTotal += v;
+    r.totalCount++; r.totalFace += v;
+  });
+  var rows = Object.keys(map).map(function(k){ return map[k]; }).sort(function(a,b){
+    if (a.denom == null) return 1; if (b.denom == null) return -1; return a.denom - b.denom;
+  });
+  var totals = {
+    availableCount: 0, availableTotal: 0, extractedCount: 0, extractedTotal: 0,
+    recycleCount: 0, recycleTotal: 0, totalCount: 0, totalFace: 0
+  };
+  rows.forEach(function(r){
+    totals.availableCount += r.availableCount; totals.availableTotal += r.availableTotal;
+    totals.extractedCount += r.extractedCount; totals.extractedTotal += r.extractedTotal;
+    totals.recycleCount += r.recycleCount; totals.recycleTotal += r.recycleTotal;
+    totals.totalCount += r.totalCount; totals.totalFace += r.totalFace;
+  });
+  return { generatedAt: generatedAtIso || new Date().toISOString(), rows: rows, totals: totals };
+}
+function calcStocktakeDiff(rows, actualByKey){
+  var diffCount = 0, diffFace = 0;
+  var details = (rows || []).map(function(r){
+    var raw = actualByKey ? actualByKey[r.key] : undefined;
+    var actual = raw == null || raw === "" ? r.availableCount : Math.max(0, Math.floor(Number(raw) || 0));
+    var diff = actual - r.availableCount;
+    var face = diff * (Number(r.denom) || 0);
+    diffCount += diff; diffFace += face;
+    return { key: r.key, denom: r.denom, actual: actual, diff: diff, diffFace: face };
+  });
+  return { details: details, diffCount: diffCount, diffFace: Math.round(diffFace * 100) / 100 };
+}
+function stocktakeDiffText(diff){
+  return (diff > 0 ? "+" : "") + diff + " 张";
+}
+function renderStocktakeSummary(){
+  if (!ui.stocktake) return;
+  var t = ui.stocktake.totals;
+  var diff = calcStocktakeDiff(ui.stocktake.rows, ui.stocktakeActual);
+  $("stocktakeSummary").innerHTML =
+    '<div class="setting-row"><span>系统未提取</span><b>' + t.availableCount + ' 张 · ' + money(t.availableTotal) + '</b></div>' +
+    '<div class="setting-row"><span>系统已提取</span><b>' + t.extractedCount + ' 张 · ' + money(t.extractedTotal) + '</b></div>' +
+    '<div class="setting-row"><span>回收站</span><b>' + t.recycleCount + ' 张 · ' + money(t.recycleTotal) + '</b></div>' +
+    '<div class="setting-row"><span>合计</span><b>' + t.totalCount + ' 张 · ' + money(t.totalFace) + '</b></div>' +
+    '<div class="setting-row"><span>实盘差异（实盘-系统未提取）</span><b class="' +
+    (diff.diffCount === 0 && diff.diffFace === 0 ? "diff-ok" : "diff-bad") + '">' +
+    stocktakeDiffText(diff.diffCount) + ' · ' + (diff.diffFace > 0 ? "+" : "") + money(diff.diffFace).replace("¥-","-¥") + '</b></div>';
+  diff.details.forEach(function(d){
+    var el = document.querySelector('[data-stocktake-diff="' + d.key + '"]');
+    if (!el) return;
+    el.textContent = "差异 " + stocktakeDiffText(d.diff);
+    el.className = "diff-badge " + (d.diff === 0 ? "diff-ok" : "diff-bad");
+  });
+}
+function renderStocktake(){
+  if (!ui.stocktake) generateStocktake();
+  $("stocktakeGeneratedAt").textContent = "快照生成时间：" + formatCardExtractedAt(ui.stocktake.generatedAt) +
+    "。填入各面额实盘未提取张数，差异 = 实盘 - 系统；库存变化后点「重新生成」。";
+  if (!ui.stocktake.rows.length){
+    $("stocktakeList").innerHTML = '<div class="card empty">当前库存和回收站都是空的。</div>';
+  } else {
+    $("stocktakeList").innerHTML = ui.stocktake.rows.map(function(r){
+      var actual = ui.stocktakeActual[r.key] == null ? r.availableCount : ui.stocktakeActual[r.key];
+      return '<div class="card stocktake-row"><div class="card-top"><span class="denom-badge">' + esc(denomLabel(r.denom)) + '</span>' +
+        '<b>合计 ' + r.totalCount + ' 张 · ' + money(r.totalFace) + '</b></div>' +
+        '<div class="stocktake-grid">' +
+        '<span>未提取 <b>' + r.availableCount + ' 张 · ' + money(r.availableTotal) + '</b></span>' +
+        '<span>已提取 <b>' + r.extractedCount + ' 张 · ' + money(r.extractedTotal) + '</b></span>' +
+        '<span>回收站 <b>' + r.recycleCount + ' 张 · ' + money(r.recycleTotal) + '</b></span>' +
+        '<span>合计面值 <b>' + money(r.totalFace) + '</b></span></div>' +
+        '<div class="stocktake-actual"><label for="actual-' + esc(r.key) + '">实盘未提取</label>' +
+        '<input class="text-input" id="actual-' + esc(r.key) + '" type="number" inputmode="numeric" min="0" step="1" ' +
+        'data-stocktake-actual="' + esc(r.key) + '" value="' + esc(actual) + '">' +
+        '<span class="diff-badge diff-ok" data-stocktake-diff="' + esc(r.key) + '">差异 0 张</span></div></div>';
+    }).join("");
+  }
+  renderStocktakeSummary();
+}
+function generateStocktake(){
+  ui.stocktake = buildStocktake(state.cards, recycle, new Date().toISOString());
+  ui.stocktakeActual = {};
+  ui.stocktake.rows.forEach(function(r){ ui.stocktakeActual[r.key] = r.availableCount; });
+}
+function buildStocktakeTxt(snapshot, actualByKey){
+  var diff = calcStocktakeDiff(snapshot.rows, actualByKey);
+  var byKey = {};
+  diff.details.forEach(function(d){ byKey[d.key] = d; });
+  var lines = [
+    "猫享卡库存盘点表",
+    "生成时间\t" + formatExportDateTime(snapshot.generatedAt),
+    "面额\t未提取张数\t未提取面值\t已提取张数\t已提取面值\t回收站张数\t回收站面值\t合计张数\t合计面值\t实盘未提取\t差异张数\t差异面值"
+  ];
+  snapshot.rows.forEach(function(r){
+    var d = byKey[r.key];
+    lines.push([
+      denomLabel(r.denom), r.availableCount, r.availableTotal, r.extractedCount, r.extractedTotal,
+      r.recycleCount, r.recycleTotal, r.totalCount, r.totalFace, d.actual, d.diff, d.diffFace
+    ].join("\t"));
+  });
+  var t = snapshot.totals;
+  lines.push(["合计", t.availableCount, t.availableTotal, t.extractedCount, t.extractedTotal,
+    t.recycleCount, t.recycleTotal, t.totalCount, t.totalFace,
+    t.availableCount + diff.diffCount, diff.diffCount, diff.diffFace].join("\t"));
+  return "\ufeff" + lines.join("\r\n") + "\r\n";
 }
 
 function availableCards(){ return sortedCards().filter(function(c){ return c.status === "available"; }); }
@@ -1084,38 +1434,32 @@ function xlsxColumnName(index){
   while (n > 0){ var rem = (n - 1) % 26; name = String.fromCharCode(65 + rem) + name; n = Math.floor((n - 1) / 26); }
   return name;
 }
-function buildSheetXml(cards){
-  var headers = ["卡号", "卡密", "面额", "状态", "导入时间", "提取时间"];
-  var widths = [24, 18, 12, 12, 21, 21];
+function buildGenericSheetXml(headers, rowsData, widths){
   var rows = [];
   function textCell(col, row, value, style){
     return '<c r="' + xlsxColumnName(col) + row + '" t="inlineStr"' + (style ? ' s="' + style + '"' : "") +
       '><is><t xml:space="preserve">' + xmlEscape(value) + '</t></is></c>';
   }
   rows.push('<row r="1">' + headers.map(function(h, i){ return textCell(i, 1, h, 1); }).join("") + '</row>');
-  cards.forEach(function(c, i){
+  rowsData.forEach(function(values, i){
     var r = i + 2;
-    var denomCell = c.denom == null
-      ? textCell(2, r, "未设面额", 2)
-      : '<c r="C' + r + '" s="3"><v>' + Number(c.denom) + '</v></c>';
-    rows.push('<row r="' + r + '">' +
-      textCell(0, r, c.number, 2) +
-      textCell(1, r, c.password, 2) +
-      denomCell +
-      textCell(3, r, c.status === "extracted" ? "已提取" : "未提取", 2) +
-      textCell(4, r, formatExportDateTime(c.createdAt), 2) +
-      textCell(5, r, formatExportDateTime(c.extractedAt), 2) +
-      '</row>');
+    rows.push('<row r="' + r + '">' + values.map(function(value, col){
+      if (typeof value === "number" && isFinite(value)){
+        return '<c r="' + xlsxColumnName(col) + r + '" s="3"><v>' + value + '</v></c>';
+      }
+      return textCell(col, r, value == null ? "" : value, 2);
+    }).join("") + '</row>');
   });
-  var lastRow = cards.length + 1;
+  var lastRow = rowsData.length + 1;
+  var lastCol = xlsxColumnName(Math.max(0, headers.length - 1));
   return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
     '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
-    '<dimension ref="A1:F' + lastRow + '"/>' +
+    '<dimension ref="A1:' + lastCol + lastRow + '"/>' +
     '<sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>' +
     '<sheetFormatPr defaultRowHeight="18"/>' +
     '<cols>' + widths.map(function(w, i){ return '<col min="' + (i + 1) + '" max="' + (i + 1) + '" width="' + w + '" customWidth="1"/>'; }).join("") + '</cols>' +
     '<sheetData>' + rows.join("") + '</sheetData>' +
-    '<autoFilter ref="A1:F' + lastRow + '"/>' +
+    '<autoFilter ref="A1:' + lastCol + lastRow + '"/>' +
     '</worksheet>';
 }
 var CRC_TABLE = null;
@@ -1163,7 +1507,7 @@ function buildStoredZip(files){
   all.forEach(function(part){ out.set(part, pos); pos += part.length; });
   return out;
 }
-function buildXlsxBytes(cards){
+function buildXlsxBytesFromRows(headers, rowsData, widths, sheetName){
   var contentTypes = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
     '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">' +
     '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>' +
@@ -1179,7 +1523,7 @@ function buildXlsxBytes(cards){
   var workbook = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
     '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" ' +
     'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">' +
-    '<sheets><sheet name="猫享卡库存" sheetId="1" r:id="rId1"/></sheets></workbook>';
+    '<sheets><sheet name="' + xmlEscape(sheetName || "猫享卡库存") + '" sheetId="1" r:id="rId1"/></sheets></workbook>';
   var workbookRels = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
     '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
     '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>' +
@@ -1207,8 +1551,35 @@ function buildXlsxBytes(cards){
     { name: "xl/workbook.xml", data: workbook },
     { name: "xl/_rels/workbook.xml.rels", data: workbookRels },
     { name: "xl/styles.xml", data: styles },
-    { name: "xl/worksheets/sheet1.xml", data: buildSheetXml(cards) }
+    { name: "xl/worksheets/sheet1.xml", data: buildGenericSheetXml(headers, rowsData, widths) }
   ]);
+}
+function buildXlsxBytes(cards){
+  return buildXlsxBytesFromRows(
+    ["卡号", "卡密", "面额", "状态", "导入时间", "提取时间"],
+    cards.map(function(c){
+      return [String(c.number), String(c.password), c.denom == null ? "未设面额" : Number(c.denom),
+        c.status === "extracted" ? "已提取" : "未提取",
+        formatExportDateTime(c.createdAt), formatExportDateTime(c.extractedAt)];
+    }),
+    [24, 18, 12, 12, 21, 21], "猫享卡库存");
+}
+function buildStocktakeXlsxBytes(snapshot, actualByKey){
+  var diff = calcStocktakeDiff(snapshot.rows, actualByKey);
+  var byKey = {};
+  diff.details.forEach(function(d){ byKey[d.key] = d; });
+  var rows = snapshot.rows.map(function(r){
+    var d = byKey[r.key];
+    return [denomLabel(r.denom), r.availableCount, r.availableTotal, r.extractedCount, r.extractedTotal,
+      r.recycleCount, r.recycleTotal, r.totalCount, r.totalFace, d.actual, d.diff, d.diffFace];
+  });
+  var t = snapshot.totals;
+  rows.push(["合计", t.availableCount, t.availableTotal, t.extractedCount, t.extractedTotal,
+    t.recycleCount, t.recycleTotal, t.totalCount, t.totalFace,
+    t.availableCount + diff.diffCount, diff.diffCount, diff.diffFace]);
+  return buildXlsxBytesFromRows(
+    ["面额","未提取张数","未提取面值","已提取张数","已提取面值","回收站张数","回收站面值","合计张数","合计面值","实盘未提取","差异张数","差异面值"],
+    rows, [14,13,13,13,13,13,13,13,13,13,13,13], "盘点对账");
 }
 function downloadBlob(blob, filename){
   var a = document.createElement("a");
@@ -1229,10 +1600,11 @@ function exportInventory(format){
   } else {
     downloadBlob(new Blob([buildTxtExport(cards)], { type: "text/plain;charset=utf-8" }), filename);
   }
+  recordLog(format === "xlsx" ? "Excel导出" : "TXT导出", cards, "范围：" + label);
   toast("已导出 " + cards.length + " 张，请妥善保存");
 }
 
-function renderAll(){ renderStats(); renderList(); renderExtract(); renderImport(); renderLockSettings(); renderRecycle(); }
+function renderAll(){ renderStats(); renderList(); renderExtract(); renderImport(); renderLockSettings(); renderRecycle(); renderLogSettings(); }
 
 function openSheet(id){ $(id).classList.add("open"); }
 function closeSheet(id){ $(id).classList.remove("open"); }
@@ -1365,6 +1737,10 @@ function renderUndoButtons(){
     if (record) resultBtn.textContent = "撤销本次提取（" + record.count + " 张 · " + money(record.total) + "）";
   }
 }
+function freshSkippedNote(plan){
+  var skipped = plan.missing + plan.alreadyAvailable;
+  return skipped ? "跳过已不存在或已恢复 " + skipped + " 张" : "";
+}
 function askUndoLastExtract(){
   var record = loadLastExtract();
   if (!record){ toast("没有可撤销的提取"); renderUndoButtons(); return; }
@@ -1399,6 +1775,8 @@ function askUndoLastExtract(){
         renderAll(); return;
       }
       clearLastExtract();
+      recordLog("撤销提取", freshPlan.restorable,
+        freshSkippedNote(freshPlan));
       closeSheet("resultOverlay");
       var freshSkipped = freshPlan.missing + freshPlan.alreadyAvailable;
       toast("已撤销提取，恢复 " + freshPlan.restorable.length + " 张" +
@@ -1416,7 +1794,7 @@ function buildBatchExtractConfirm(qty, denom, pool){
     "确认后状态将变为「已提取」，并显示完整卡号和卡密。";
   return { enough: pool.length >= qty && qty > 0, cards: cards, total: total, remaining: remaining, text: text };
 }
-function doExtract(cards){
+function doExtract(cards, logType){
   var now = new Date().toISOString();
   cards.forEach(function(c){ c.status = "extracted"; c.extractedAt = now; });
   if (!save()){
@@ -1424,6 +1802,7 @@ function doExtract(cards){
     renderAll(); return;
   }
   saveLastExtract(cards, now);
+  recordLog(logType || (cards.length > 1 ? "批量提取" : "单张提取"), cards);
   if (navigator.vibrate) navigator.vibrate(12);
   renderAll();
   showResult(cards);
@@ -1898,6 +2277,7 @@ $("deleteExtractedBtn").addEventListener("click", function(){
       recycle = moved.recycle;
       if (!persistInventoryAndRecycle(prevCards, prevRecycle)){ renderAll(); return; }
       clearLastExtract();
+      recordLog("批量删除已提取（移入回收站）", moved.moved);
       toast("已移入回收站 " + moved.moved.length + " 张，可在设置里恢复");
       renderAll();
     }, "移入回收站");
@@ -1913,7 +2293,7 @@ $("cardList").addEventListener("click", function(e){
       function(){
         var fresh = findCard(card.id);
         if (!fresh || fresh.status !== "available"){ toast("这张卡已经提取过了"); renderAll(); return; }
-        doExtract([fresh]);
+        doExtract([fresh], "单张提取");
       }, "确认提取", false);
   } else if (b.dataset.action === "restore"){
     if (card.status !== "extracted"){ toast("这张卡已经是未提取了"); return; }
@@ -1931,6 +2311,7 @@ $("cardList").addEventListener("click", function(e){
           renderAll(); return;
         }
         removeCardFromLastExtract(fresh);
+        recordLog("恢复未提取", [fresh]);
         toast("已恢复为未提取");
         renderAll();
       }, "确认恢复", false);
@@ -1953,6 +2334,7 @@ $("cardList").addEventListener("click", function(e){
         recycle = moved.recycle;
         if (!persistInventoryAndRecycle(prevCards, prevRecycle)){ renderAll(); return; }
         removeCardFromLastExtract(fresh);
+        recordLog("删除（移入回收站）", [fresh], fresh.status === "extracted" ? "删除前已提取" : "删除前未提取");
         toast("已移入回收站，可在设置里恢复");
         renderAll();
       }, "移入回收站");
@@ -1978,8 +2360,17 @@ $("saveDenomBtn").addEventListener("click", function(){
     denom = parseDenomToken(custom);
     if (denom == null || isNaN(denom)){ toast("面额格式不对"); return; }
   }
+  var previousDenom = card.denom;
   card.denom = denom;
-  if (save()) toast("面额已保存");
+  if (save()){
+    if (previousDenom !== denom){
+      recordLog(previousDenom == null ? "补面额" : "改面额", [card],
+        denomLabel(previousDenom) + " → " + denomLabel(denom));
+    }
+    toast("面额已保存");
+  } else {
+    card.denom = previousDenom;
+  }
   closeSheet("denomOverlay"); renderAll();
 });
 
@@ -1999,6 +2390,8 @@ function restoreFromRecycle(ids, isBulk){
   recycle = result.remainingRecycle;
   state.nextSeq = result.nextSeq;
   if (!persistInventoryAndRecycle(prevCards, prevRecycle, prevSeq)){ renderAll(); return; }
+  recordLog(isBulk ? "全部恢复" : "回收站恢复", result.restored,
+    result.skippedDuplicates ? "跳过重复卡号 " + result.skippedDuplicates + " 张" : "");
   toast("已恢复 " + result.restored.length + " 张到库存（" + money(result.total) + "）" +
     (result.skippedDuplicates ? "，跳过重复卡号 " + result.skippedDuplicates + " 张（仍在回收站）" : ""));
   renderAll();
@@ -2028,6 +2421,7 @@ $("recycleList").addEventListener("click", function(e){
         recycle = recycle.filter(function(c){ return c.id !== item.id; });
         if (recycle.length === prevRecycle.length){ toast("这张卡已不在回收站"); renderAll(); return; }
         if (!saveRecycle()){ recycle = prevRecycle; renderAll(); return; }
+        recordLog("彻底删除", [item], item.status === "extracted" ? "删除前已提取" : "删除前未提取");
         toast("已彻底删除");
         renderAll();
       }, "彻底删除");
@@ -2052,9 +2446,89 @@ $("emptyRecycleBtn").addEventListener("click", function(){
       var prevRecycle = recycle;
       recycle = [];
       if (!saveRecycle()){ recycle = prevRecycle; renderAll(); return; }
+      recordLog("清空回收站", prevRecycle);
       toast("回收站已清空");
       renderAll();
     }, "清空回收站");
+});
+
+
+/* 操作日志与盘点对账 */
+$("openLogBtn").addEventListener("click", function(){
+  ui.logLimit = LIST_PAGE_SIZE;
+  renderLog();
+  openSheet("logOverlay");
+});
+$("logFilterSeg").addEventListener("click", function(e){
+  var b = e.target.closest("[data-log-filter]"); if (!b) return;
+  ui.logFilter = b.dataset.logFilter;
+  ui.logLimit = LIST_PAGE_SIZE;
+  renderLog();
+});
+$("logLoadMoreBtn").addEventListener("click", function(){
+  ui.logLimit = nextListLimit(ui.logLimit, filteredLogEntries().length, LIST_PAGE_SIZE);
+  renderLog();
+});
+$("exportLogBtn").addEventListener("click", function(){
+  if (!opLog.length){ toast("暂无操作日志可导出"); return; }
+  downloadBlob(new Blob([buildLogTxt(opLog)], { type: "text/plain;charset=utf-8" }),
+    "猫享卡操作日志-" + exportFileDate() + ".txt");
+  toast("操作日志已导出");
+});
+$("clearLogBtn").addEventListener("click", function(){
+  if (!opLog.length){ toast("操作日志已经是空的"); return; }
+  askConfirm("清空操作日志？",
+    "将删除全部 " + opLog.length + " 条操作日志，不能恢复。库存和回收站不受影响。",
+    function(){
+      opLog = [];
+      saveLog();
+      toast("操作日志已清空");
+      renderLog();
+      renderLogSettings();
+    }, "清空日志");
+});
+$("openStocktakeBtn").addEventListener("click", function(){
+  generateStocktake();
+  renderStocktake();
+  openSheet("stocktakeOverlay");
+});
+$("refreshStocktakeBtn").addEventListener("click", function(){
+  generateStocktake();
+  renderStocktake();
+  toast("盘点快照已重新生成");
+});
+$("stocktakeList").addEventListener("input", function(e){
+  var input = e.target.closest("[data-stocktake-actual]"); if (!input) return;
+  ui.stocktakeActual[input.dataset.stocktakeActual] = input.value;
+  renderStocktakeSummary();
+});
+$("saveStocktakeBtn").addEventListener("click", function(){
+  if (!ui.stocktake) generateStocktake();
+  var diff = calcStocktakeDiff(ui.stocktake.rows, ui.stocktakeActual);
+  var t = ui.stocktake.totals;
+  recordLog("盘点保存", state.cards.concat(recycle),
+    "系统未提取 " + t.availableCount + " 张/" + money(t.availableTotal) +
+    "，已提取 " + t.extractedCount + " 张，回收站 " + t.recycleCount +
+    " 张，合计 " + t.totalCount + " 张/" + money(t.totalFace) +
+    "；实盘差异 " + stocktakeDiffText(diff.diffCount) + "/" +
+    (diff.diffFace > 0 ? "+" : "") + money(diff.diffFace).replace("¥-","-¥"));
+  toast(diff.diffCount === 0 && diff.diffFace === 0
+    ? "盘点记录已保存，实盘与系统一致"
+    : "盘点记录已保存，差异 " + stocktakeDiffText(diff.diffCount));
+  renderLogSettings();
+});
+$("exportStocktakeTxtBtn").addEventListener("click", function(){
+  if (!ui.stocktake) generateStocktake();
+  downloadBlob(new Blob([buildStocktakeTxt(ui.stocktake, ui.stocktakeActual)],
+    { type: "text/plain;charset=utf-8" }), "猫享卡盘点表-" + exportFileDate() + ".txt");
+  toast("盘点表已导出");
+});
+$("exportStocktakeExcelBtn").addEventListener("click", function(){
+  if (!ui.stocktake) generateStocktake();
+  downloadBlob(new Blob([buildStocktakeXlsxBytes(ui.stocktake, ui.stocktakeActual)], {
+    type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+  }), "猫享卡盘点表-" + exportFileDate() + ".xlsx");
+  toast("盘点表已导出");
 });
 
 /* 提取 */
@@ -2075,7 +2549,7 @@ $("extractBtn").addEventListener("click", function(){
   askConfirm("确认提取？", confirmInfo.text, function(){
     var pool = extractPool();
     if (pool.length < qty){ toast("库存不足，没有提取任何卡"); renderExtract(); return; }
-    doExtract(pool.slice(0, qty));
+    doExtract(pool.slice(0, qty), "批量提取");
   }, "确认提取", false);
 });
 $("undoExtractBtn").addEventListener("click", askUndoLastExtract);
@@ -2104,14 +2578,18 @@ $("importBtn").addEventListener("click", function(){
   var r = parseImport();
   if (!r.valid.length){ toast("没有可导入的卡"); return; }
   var now = new Date().toISOString();
-  r.valid.forEach(function(v){
-    state.cards.push({ id: uid(), number: v.number, password: v.password, denom: v.denom,
-      status: "available", seq: state.nextSeq++, createdAt: now, extractedAt: null });
+  var addedCards = r.valid.map(function(v){
+    return { id: uid(), number: v.number, password: v.password, denom: v.denom,
+      status: "available", seq: state.nextSeq++, createdAt: now, extractedAt: null };
   });
+  state.cards = state.cards.concat(addedCards);
   if (!save()){
-    state.cards = state.cards.slice(0, state.cards.length - r.valid.length);
+    state.cards = state.cards.slice(0, state.cards.length - addedCards.length);
     renderAll(); return;
   }
+  recordLog("导入", addedCards,
+    (r.dupExisting + r.dupBatch ? "跳过重复 " + (r.dupExisting + r.dupBatch) + " 张" : "") +
+    (r.errors.length ? (r.dupExisting + r.dupBatch ? "；" : "") + "格式错误 " + r.errors.length + " 行未导入" : ""));
   if (navigator.vibrate) navigator.vibrate(12);
   toast("成功导入 " + r.valid.length + " 张" +
     (r.dupExisting + r.dupBatch ? "，跳过重复 " + (r.dupExisting + r.dupBatch) + " 张" : ""));
@@ -2136,12 +2614,18 @@ function backupCardPayload(c){
     seq: c.seq, createdAt: c.createdAt, extractedAt: c.extractedAt };
 }
 $("exportBtn").addEventListener("click", function(){
-  var payload = { app: "maoxiang-inventory", version: 2, exportedAt: new Date().toISOString(),
+  recordLog("备份导出", state.cards.concat(recycle),
+    "库存 " + state.cards.length + " 张，回收站 " + recycle.length + " 张");
+  var payload = { app: "maoxiang-inventory", version: 3, exportedAt: new Date().toISOString(),
     cards: sortedCards().map(backupCardPayload),
     recycle: sortedRecycle().map(function(c){
       var item = backupCardPayload(c);
       item.deletedAt = c.deletedAt;
       return item;
+    }),
+    log: opLog.map(function(e){
+      return { id: e.id, at: e.at, type: e.type, count: e.count, total: e.total,
+        breakdown: e.breakdown, tails: e.tails, note: e.note };
     }) };
   downloadBlob(new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" }),
     "maoxiang-backup-" + new Date().toISOString().slice(0, 10) + ".json");
@@ -2169,16 +2653,20 @@ $("backupFile").addEventListener("change", function(e){
       var recycleCards = (!Array.isArray(data) && Array.isArray(data.recycle)) ? data.recycle : [];
       var cleanRecycle = recycleCards.filter(function(c){ return c && c.number && c.password; }).map(cleanBackupCard);
       if (!clean.length && !cleanRecycle.length){ toast("备份文件里没有可导入的卡"); return; }
-      ui.pendingBackup = { cards: clean, recycle: cleanRecycle };
+      var cleanLog = (!Array.isArray(data) && Array.isArray(data.log))
+        ? data.log.map(normalizeLogEntry).filter(function(e){ return !!e; }) : null;
+      ui.pendingBackup = { cards: clean, recycle: cleanRecycle, log: cleanLog };
       $("backupInfo").textContent = "备份里有库存 " + clean.length + " 张、回收站 " + cleanRecycle.length +
-        " 张。合并导入会跳过本机库存或回收站已有的重复卡号；覆盖会用备份替换当前库存和回收站。";
+        " 张" + (cleanLog ? "、操作日志 " + cleanLog.length + " 条" : "（旧版备份无操作日志）") +
+        "。合并导入会跳过重复卡号并合并日志；覆盖会用备份替换当前库存和回收站" +
+        (cleanLog ? "和操作日志" : "，操作日志保留本机现有记录") + "。";
       openSheet("backupOverlay");
     }catch(err){ toast("备份文件格式不对，无法导入"); }
   };
   reader.readAsText(file);
 });
 function applyBackup(overwrite){
-  var pending = ui.pendingBackup || { cards: [], recycle: [] };
+  var pending = ui.pendingBackup || { cards: [], recycle: [], log: null };
   var incoming = pending.cards || [], incomingRecycle = pending.recycle || [];
   var prevCards = state.cards, prevRecycle = recycle, prevSeq = state.nextSeq;
   if (overwrite){ state.cards = []; recycle = []; }
@@ -2186,24 +2674,34 @@ function applyBackup(overwrite){
   state.cards.forEach(function(c){ existing[c.number] = true; });
   recycle.forEach(function(c){ existing[c.number] = true; });
   var added = 0, skipped = 0, addedRecycle = 0, skippedRecycle = 0, now = new Date().toISOString();
+  var addedCards = [], addedRecycleCards = [];
   incoming.forEach(function(v){
     if (existing[v.number]){ skipped++; return; }
     existing[v.number] = true; added++;
-    state.cards.push({ id: uid(), number: v.number, password: v.password, denom: v.denom,
-      status: v.status, seq: state.nextSeq++, createdAt: v.createdAt || now, extractedAt: v.extractedAt });
+    var newCard = { id: uid(), number: v.number, password: v.password, denom: v.denom,
+      status: v.status, seq: state.nextSeq++, createdAt: v.createdAt || now, extractedAt: v.extractedAt };
+    state.cards.push(newCard); addedCards.push(newCard);
   });
   incomingRecycle.forEach(function(v){
     if (existing[v.number]){ skippedRecycle++; return; }
     existing[v.number] = true; addedRecycle++;
-    recycle.push({ id: uid(), number: v.number, password: v.password, denom: v.denom,
+    var newRecycleCard = { id: uid(), number: v.number, password: v.password, denom: v.denom,
       status: v.status, seq: state.nextSeq++, createdAt: v.createdAt || now,
-      extractedAt: v.extractedAt, deletedAt: v.deletedAt || now });
+      extractedAt: v.extractedAt, deletedAt: v.deletedAt || now };
+    recycle.push(newRecycleCard); addedRecycleCards.push(newRecycleCard);
   });
   recycle = purgeExpiredRecycle(recycle, Date.now(), RECYCLE_RETENTION_MS);
   ui.pendingBackup = null;
   closeSheet("backupOverlay");
   if (persistInventoryAndRecycle(prevCards, prevRecycle, prevSeq)){
+    if (pending.log){
+      opLog = overwrite ? capLogEntries(pending.log.slice()) : mergeLogEntries(opLog, pending.log);
+      saveLog();
+    }
     if (overwrite) clearLastExtract();
+    recordLog("备份导入", addedCards.concat(addedRecycleCards),
+      (overwrite ? "覆盖导入" : "合并导入") + "；库存新增 " + added + " 张，回收站新增 " + addedRecycle +
+      " 张，跳过重复 " + (skipped + skippedRecycle) + " 张");
     toast("导入完成：库存新增 " + added + " 张、回收站新增 " + addedRecycle + " 张" +
       (skipped + skippedRecycle ? "，跳过重复 " + (skipped + skippedRecycle) + " 张" : ""));
   }
@@ -2212,7 +2710,7 @@ function applyBackup(overwrite){
 $("backupMergeBtn").addEventListener("click", function(){ applyBackup(false); });
 $("backupOverwriteBtn").addEventListener("click", function(){
   closeSheet("backupOverlay");
-  askConfirm("覆盖当前库存？", "当前本机库存和回收站会被备份内容替换，不能恢复。建议先导出一份当前备份。", function(){
+  askConfirm("覆盖当前库存？", "当前本机库存和回收站会被备份内容替换（备份含操作日志时日志也一并替换），不能恢复。建议先导出一份当前备份。", function(){
     applyBackup(true);
   });
 });
@@ -2224,6 +2722,7 @@ function clearInventoryAfterAuth(){
   state.cards = []; state.nextSeq = 1;
   if (save()){
     clearLastExtract();
+    recordLog("清空全部库存", previousCards, "密码或面容验证后清空，不进入回收站");
     closeSheet("clearAuthOverlay");
     toast("库存已清空");
   } else {
@@ -2408,7 +2907,7 @@ $("installBtn").addEventListener("click", function(){
 });
 
 /* Service Worker：离线缓存应用外壳，不碰库存数据；联网时自动更新到新版 */
-var APP_VERSION = "v11";
+var APP_VERSION = "v12";
 var swRegistration = null;
 var swHadController = ("serviceWorker" in navigator) && !!navigator.serviceWorker.controller;
 var swReloading = false;
@@ -2528,7 +3027,17 @@ document.addEventListener("touchmove", function(e){
 loadUiPrefs();
 load();
 loadRecycle();
-purgeRecycleOnLoad();
+loadLog();
+(function(){
+  var beforePurge = recycle.slice();
+  purgeRecycleOnLoad();
+  if (recycle.length !== beforePurge.length){
+    var keptIds = {};
+    recycle.forEach(function(c){ keptIds[c.id] = true; });
+    recordLog("回收站超期清理", beforePurge.filter(function(c){ return !keptIds[c.id]; }),
+      "保留满 30 天自动彻底删除");
+  }
+})();
 initLock();
 renderAll();
 </script>
