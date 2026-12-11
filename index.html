@@ -137,6 +137,13 @@ textarea:focus,.search:focus,select:focus,input:focus{outline:2px solid var(--ac
 .steps{margin:0;padding-left:22px}.steps li{margin:8px 0}
 .danger-zone .btn{width:100%}
 .batch-delete[hidden]{display:none}
+.recycle-entry{width:100%;margin-top:12px}
+.recycle-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0 0 14px}
+.recycle-actions .btn{width:100%}
+.recycle-actions .btn:disabled{opacity:.42;cursor:not-allowed}
+#recycleOverlay{z-index:55}
+#confirmOverlay{z-index:65}
+.recycle-stats{margin-bottom:14px}
 .undo-extract{width:100%;margin-top:14px}
 .undo-extract[hidden],.load-more[hidden],#listSentinel[hidden]{display:none}
 .load-more{width:100%;margin:2px 0 14px}
@@ -252,6 +259,13 @@ body.locked>*:not(#lockScreen){pointer-events:none!important}
     <div class="section-title" style="margin-top:4px"><h2>库存</h2></div>
     <div class="card" id="settingsStats"></div>
 
+    <div class="section-title"><h2>回收站</h2><span id="recycleEntrySummary"></span></div>
+    <div class="card" id="recycleSettingsCard">
+      <div id="recycleStats"></div>
+      <p class="hint">删除的卡先进入回收站，保留 30 天，超期自动彻底删除。恢复时回到删除前的状态：已提取的恢复后仍是已提取，不会变成未提取被重复发放。清空全部库存不会进入回收站，也不会影响回收站。</p>
+      <button class="btn accent-soft recycle-entry" id="openRecycleBtn" type="button">查看回收站</button>
+    </div>
+
     <div class="section-title"><h2>应用锁</h2></div>
     <div class="card" id="lockSettingsCard">
       <p class="hint" style="margin-top:0">开启后，打开小程序或切到后台超时回来时，需要先输入密码（或面容解锁）才能看库存。这是打开小程序时的解锁门，防别人拿手机误看；库存仍保存在本机、不会加密。忘记密码无法找回，只能清除网站数据，库存也会丢，开启前请先导出备份并记住密码。</p>
@@ -285,12 +299,12 @@ body.locked>*:not(#lockScreen){pointer-events:none!important}
         <button class="btn accent-soft" id="exportExcelBtn" type="button">导出 Excel</button>
         <button class="btn" id="exportTxtBtn" type="button">导出 TXT</button>
       </div>
-      <p class="hint">Excel 中卡号、卡密按文本保存，保留开头 0；列为卡号、卡密、面额、状态、导入时间、提取时间。</p>
+      <p class="hint">Excel 中卡号、卡密按文本保存，保留开头 0；列为卡号、卡密、面额、状态、导入时间、提取时间。导出只含库存，不含回收站。</p>
     </div>
 
     <div class="section-title"><h2>备份</h2></div>
     <div class="card">
-      <p class="hint" style="margin-top:0">库存只保存在这台设备的浏览器里，不上传、不共用。换手机前请先导出备份，再在新手机导入。</p>
+      <p class="hint" style="margin-top:0">库存和回收站只保存在这台设备的浏览器里，不上传、不共用。备份包含库存和回收站；换手机前请先导出备份，再在新手机导入。</p>
       <div class="actions">
         <button class="btn accent-soft" id="exportBtn">导出备份</button>
         <button class="btn" id="importBackupBtn">导入备份</button>
@@ -300,7 +314,7 @@ body.locked>*:not(#lockScreen){pointer-events:none!important}
 
     <div class="section-title"><h2>版本与更新</h2></div>
     <div class="card">
-      <div class="setting-row"><span>当前版本</span><b id="appVersion">v9</b></div>
+      <div class="setting-row"><span>当前版本</span><b id="appVersion">v11</b></div>
       <p class="hint" id="updateStatus" style="margin-top:8px">联网打开小程序时会自动检查更新，发现新版会自动刷新到新版；也可以手动检查。</p>
       <button class="btn accent-soft" id="checkUpdateBtn" type="button" style="width:100%">检查更新</button>
       <p class="hint">更新不会清除本机库存。不要为了更新删除桌面图标，删除可能连本机库存一起丢；如需删除或换手机，请先导出备份。</p>
@@ -383,6 +397,24 @@ body.locked>*:not(#lockScreen){pointer-events:none!important}
 </div>
 
 <!-- 确认 -->
+<!-- 回收站 -->
+<div class="overlay" id="recycleOverlay" role="dialog" aria-modal="true" aria-labelledby="recycleTitle">
+  <div class="sheet">
+    <div class="handle"></div>
+    <div class="sheet-head"><h2 id="recycleTitle">回收站</h2><button class="close" data-close="recycleOverlay" aria-label="关闭">×</button></div>
+    <div class="card recycle-stats" id="recycleOverlayStats"></div>
+    <p class="hint" style="margin:0 2px 14px">保留 30 天，超期自动彻底删除。恢复时回到删除前的状态；卡密在回收站列表中打码显示。</p>
+    <div class="recycle-actions">
+      <button class="btn accent-soft" id="restoreAllRecycleBtn" type="button">全部恢复</button>
+      <button class="btn danger" id="emptyRecycleBtn" type="button">清空回收站</button>
+    </div>
+    <div class="section-title" style="margin-top:4px"><h2>已删除卡</h2><span id="recycleListCount"></span></div>
+    <div id="recycleList"></div>
+    <button class="btn load-more" id="recycleLoadMoreBtn" type="button" hidden>加载更多</button>
+    <button class="btn" data-close="recycleOverlay" type="button" style="width:100%">关闭</button>
+  </div>
+</div>
+
 <div class="overlay" id="confirmOverlay" role="dialog" aria-modal="true">
   <div class="sheet">
     <div class="handle"></div>
@@ -458,15 +490,18 @@ var STORAGE_KEY = "maoxiang_inventory_v1";
 var UI_STORAGE_KEY = "maoxiang_ui_v1";
 var LOCK_STORAGE_KEY = "maoxiang_lock_v1";
 var LAST_EXTRACT_STORAGE_KEY = "maoxiang_last_extract_v1";
+var RECYCLE_STORAGE_KEY = "maoxiang_recycle_v1";
+var RECYCLE_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
 var LIST_PAGE_SIZE = 50;
 var SEARCH_DEBOUNCE_MS = 180;
 var PRESETS = [30, 50, 100, 200, 300, 500];
 var state = { cards: [], nextSeq: 1 };
+var recycle = [];
 var ui = {
   tab: "inventory", statusFilter: "available", denomFilter: "all", search: "",
   qty: 1, extractDenom: "all", batchDenom: null, batchDenomTouched: false,
   editCardId: null, editDenom: null, lastExtracted: [], pendingBackup: null, confirmAction: null,
-  groupExpanded: true, exportScope: "all", listLimit: LIST_PAGE_SIZE
+  groupExpanded: true, exportScope: "all", listLimit: LIST_PAGE_SIZE, recycleLimit: LIST_PAGE_SIZE
 };
 function loadUiPrefs(){
   try{
@@ -533,6 +568,201 @@ function save(){
   }
 }
 function sortedCards(){ return state.cards.slice().sort(function(a,b){ return a.seq - b.seq; }); }
+
+/* 回收站：删除先移入回收站（独立键），保留 30 天；恢复回到删除前状态 */
+function toRecycleItem(card, deletedAtIso){
+  return {
+    id: card.id, number: card.number, password: card.password, denom: card.denom,
+    status: card.status === "extracted" ? "extracted" : "available",
+    seq: card.seq, createdAt: card.createdAt || null, extractedAt: card.extractedAt || null,
+    deletedAt: deletedAtIso
+  };
+}
+function moveCardsToRecycle(cardsToMove, inventory, recycleItems, deletedAtIso){
+  var moveIds = {};
+  cardsToMove.forEach(function(c){ moveIds[c.id] = true; });
+  var remaining = [], moved = [];
+  inventory.forEach(function(c){
+    if (moveIds[c.id]) moved.push(toRecycleItem(c, deletedAtIso));
+    else remaining.push(c);
+  });
+  return { remaining: remaining, recycle: moved.concat(recycleItems), moved: moved };
+}
+function recycleStats(items){
+  var stats = {
+    count: items.length, total: 0,
+    available: { count: 0, total: 0 }, extracted: { count: 0, total: 0 },
+    byDenom: []
+  };
+  var map = {};
+  items.forEach(function(c){
+    var v = c.denom || 0;
+    stats.total += v;
+    var bucket = c.status === "extracted" ? stats.extracted : stats.available;
+    bucket.count++; bucket.total += v;
+    var k = denomKey(c.denom);
+    if (!map[k]) map[k] = { denom: c.denom, count: 0, total: 0 };
+    map[k].count++; map[k].total += v;
+  });
+  stats.byDenom = Object.keys(map).map(function(k){ return map[k]; }).sort(function(a,b){
+    if (a.denom == null) return 1; if (b.denom == null) return -1; return a.denom - b.denom;
+  });
+  return stats;
+}
+function purgeExpiredRecycle(items, nowMs, retentionMs){
+  var cutoff = nowMs - retentionMs;
+  return items.filter(function(c){
+    var t = Date.parse(c.deletedAt || "");
+    if (isNaN(t)) return true; /* 删除时间缺失/损坏时不擅自彻底删除 */
+    return t > cutoff;
+  });
+}
+function restoreRecycleItems(recycleItems, inventory, ids, nextSeq, makeId){
+  var wanted = null;
+  if (ids){
+    wanted = {};
+    ids.forEach(function(id){ wanted[id] = true; });
+  }
+  var existingNumbers = {}, existingIds = {};
+  inventory.forEach(function(c){ existingNumbers[c.number] = true; existingIds[c.id] = true; });
+  var restored = [], remaining = [], skippedDuplicates = 0, seq = nextSeq;
+  recycleItems.forEach(function(item){
+    if (wanted && !wanted[item.id]){ remaining.push(item); return; }
+    if (existingNumbers[item.number]){ skippedDuplicates++; remaining.push(item); return; }
+    existingNumbers[item.number] = true;
+    var id = item.id;
+    if (!id || existingIds[id]) id = makeId ? makeId() : id;
+    existingIds[id] = true;
+    restored.push({
+      id: id, number: item.number, password: item.password, denom: item.denom,
+      status: item.status === "extracted" ? "extracted" : "available",
+      seq: seq++, createdAt: item.createdAt || null, extractedAt: item.extractedAt || null
+    });
+  });
+  return {
+    restored: restored, remainingRecycle: remaining,
+    skippedDuplicates: skippedDuplicates, nextSeq: seq,
+    total: restored.reduce(function(sum,c){ return sum + (c.denom || 0); }, 0)
+  };
+}
+function normalizeRecycleItem(c){
+  if (!c || !c.number || !c.password) return null;
+  var d = (c.denom == null || c.denom === "") ? null : Number(c.denom);
+  return {
+    id: c.id || uid(), number: String(c.number), password: String(c.password),
+    denom: (d != null && isFinite(d) && d > 0) ? d : null,
+    status: c.status === "extracted" ? "extracted" : "available",
+    seq: Number(c.seq) || 0, createdAt: c.createdAt || null,
+    extractedAt: c.extractedAt || null, deletedAt: c.deletedAt || new Date().toISOString()
+  };
+}
+function loadRecycle(){
+  try{
+    var raw = localStorage.getItem(RECYCLE_STORAGE_KEY);
+    if (!raw){ recycle = []; return; }
+    var data = JSON.parse(raw);
+    var items = Array.isArray(data) ? data : (data && data.items);
+    recycle = Array.isArray(items)
+      ? items.map(normalizeRecycleItem).filter(function(c){ return !!c; })
+      : [];
+  }catch(e){ recycle = []; }
+}
+function saveRecycle(){
+  try{
+    localStorage.setItem(RECYCLE_STORAGE_KEY, JSON.stringify({ version: 1, items: recycle }));
+    return true;
+  }catch(e){
+    toast("保存回收站失败：本机存储空间不足或浏览器禁止存储");
+    return false;
+  }
+}
+function purgeRecycleOnLoad(){
+  var before = recycle.length;
+  recycle = purgeExpiredRecycle(recycle, Date.now(), RECYCLE_RETENTION_MS);
+  if (recycle.length !== before) saveRecycle();
+}
+function persistInventoryAndRecycle(prevCards, prevRecycle, prevSeq){
+  if (!saveRecycle()){
+    state.cards = prevCards; recycle = prevRecycle;
+    if (prevSeq != null) state.nextSeq = prevSeq;
+    saveRecycle();
+    return false;
+  }
+  if (!save()){
+    state.cards = prevCards; recycle = prevRecycle;
+    if (prevSeq != null) state.nextSeq = prevSeq;
+    saveRecycle();
+    return false;
+  }
+  return true;
+}
+function sortedRecycle(){
+  return recycle.slice().sort(function(a,b){
+    return String(b.deletedAt || "").localeCompare(String(a.deletedAt || ""));
+  });
+}
+function recycleStatsHtml(){
+  var stats = recycleStats(recycle);
+  var html =
+    '<div class="setting-row"><span>回收站张数</span><b>' + stats.count + ' 张</b></div>' +
+    '<div class="setting-row"><span>回收站总面值</span><b>' + money(stats.total) + '</b></div>' +
+    '<div class="setting-row"><span>删除前未提取</span><b>' + stats.available.count + ' 张 · ' + money(stats.available.total) + '</b></div>' +
+    '<div class="setting-row"><span>删除前已提取</span><b>' + stats.extracted.count + ' 张 · ' + money(stats.extracted.total) + '</b></div>';
+  if (stats.byDenom.length){
+    html += stats.byDenom.map(function(g){
+      return '<div class="group-row"><div><div class="group-name">' + esc(denomLabel(g.denom)) + '</div>' +
+        '<div class="group-sub">' + g.count + ' 张</div></div>' +
+        '<div class="group-money">' + money(g.total) + '</div></div>';
+    }).join("");
+  }
+  return html;
+}
+function renderRecycle(){
+  var stats = recycleStats(recycle);
+  var summary = $("recycleEntrySummary");
+  if (summary) summary.textContent = stats.count + " 张 · " + money(stats.total);
+  var statsEl = $("recycleStats");
+  if (statsEl) statsEl.innerHTML = recycleStatsHtml();
+  var overlayStats = $("recycleOverlayStats");
+  if (overlayStats) overlayStats.innerHTML = recycleStatsHtml();
+  var openBtn = $("openRecycleBtn");
+  if (openBtn) openBtn.textContent = "查看回收站（" + stats.count + " 张 · " + money(stats.total) + "）";
+  var restoreAllBtn = $("restoreAllRecycleBtn"), emptyBtn = $("emptyRecycleBtn");
+  if (restoreAllBtn) restoreAllBtn.disabled = !stats.count;
+  if (emptyBtn) emptyBtn.disabled = !stats.count;
+  var list = sortedRecycle();
+  var shown = paginateList(list, ui.recycleLimit);
+  var countEl = $("recycleListCount");
+  if (countEl) countEl.textContent = "显示 " + shown.length + " / 共 " + list.length + " 张";
+  var moreBtn = $("recycleLoadMoreBtn");
+  if (moreBtn){
+    moreBtn.hidden = shown.length >= list.length;
+    if (shown.length < list.length){
+      moreBtn.textContent = "加载更多（已显示 " + shown.length + " / 共 " + list.length + " 张）";
+    }
+  }
+  var listEl = $("recycleList");
+  if (!listEl) return;
+  if (!list.length){
+    listEl.innerHTML = '<div class="card empty">回收站是空的。删除的卡会先到这里，保留 30 天。</div>';
+    return;
+  }
+  listEl.innerHTML = shown.map(function(c){
+    var isAvail = c.status !== "extracted";
+    return '<div class="card card-item">' +
+      '<div class="card-top"><span class="denom-badge">' + esc(denomLabel(c.denom)) + '</span>' +
+      '<span class="status ' + c.status + '">删除前' + (isAvail ? "未提取" : "已提取") + '</span></div>' +
+      '<div class="kv"><span class="k">卡号</span><span class="v">' + esc(c.number) + '</span></div>' +
+      '<div class="kv"><span class="k">卡密</span><span class="v">••••••</span></div>' +
+      (isAvail ? '' : '<div class="kv time"><span class="k">提取时间</span><span class="v">' + formatCardExtractedAt(c.extractedAt) + '</span></div>') +
+      '<div class="kv time"><span class="k">删除时间</span><span class="v">' + formatCardExtractedAt(c.deletedAt) + '</span></div>' +
+      '<div class="actions">' +
+      '<button class="btn small accent-soft" data-recycle-action="restore" data-id="' + c.id + '">恢复</button>' +
+      '<button class="btn small danger" data-recycle-action="purge" data-id="' + c.id + '">彻底删除</button>' +
+      '</div></div>';
+  }).join("");
+}
+
 function availableCards(){ return sortedCards().filter(function(c){ return c.status === "available"; }); }
 function groups(){
   var map = {};
@@ -578,7 +808,9 @@ function renderStats(){
     '<div class="setting-row"><span>库存总数</span><b>' + state.cards.length + ' 张</b></div>' +
     '<div class="setting-row"><span>未提取</span><b>' + avail.length + ' 张 · ' + money(availMoney) + '</b></div>' +
     '<div class="setting-row"><span>已提取</span><b>' + extracted.length + ' 张</b></div>' +
-    '<div class="setting-row"><span>全部库存总面值</span><b>' + money(allMoney) + '</b></div>';
+    '<div class="setting-row"><span>全部库存总面值</span><b>' + money(allMoney) + '</b></div>' +
+    '<div class="setting-row"><span>回收站</span><b>' + recycle.length + ' 张 · ' +
+    money(recycle.reduce(function(sum,c){ return sum + (c.denom || 0); }, 0)) + '</b></div>';
   // 面额筛选下拉
   var sel = $("denomFilter"), cur = ui.denomFilter;
   var opts = '<option value="all">全部面额</option>' + gs.map(function(g){
@@ -1000,7 +1232,7 @@ function exportInventory(format){
   toast("已导出 " + cards.length + " 张，请妥善保存");
 }
 
-function renderAll(){ renderStats(); renderList(); renderExtract(); renderImport(); renderLockSettings(); }
+function renderAll(){ renderStats(); renderList(); renderExtract(); renderImport(); renderLockSettings(); renderRecycle(); }
 
 function openSheet(id){ $(id).classList.add("open"); }
 function closeSheet(id){ $(id).classList.remove("open"); }
@@ -1656,17 +1888,19 @@ $("deleteExtractedBtn").addEventListener("click", function(){
   if (!result.removed.length){ toast("没有已提取卡可删除"); renderAll(); return; }
   var total = result.removed.reduce(function(sum,c){ return sum + (c.denom || 0); }, 0);
   askConfirm("批量删除已提取卡？",
-    "将删除 " + result.removed.length + " 张已提取卡（总面值 " + money(total) + "）。未提取卡不受影响。删除后不能恢复，建议先在「设置」导出备份或表格。",
+    "将把 " + result.removed.length + " 张已提取卡（总面值 " + money(total) + "）移入回收站，保留 30 天，可在「设置 → 回收站」恢复（恢复后仍为已提取）。未提取卡不受影响。",
     function(){
       var fresh = removeExtractedCards(state.cards);
       if (!fresh.removed.length){ toast("没有已提取卡可删除"); renderAll(); return; }
-      var before = state.cards;
-      state.cards = fresh.remaining;
-      if (!save()){ state.cards = before; renderAll(); return; }
+      var prevCards = state.cards, prevRecycle = recycle;
+      var moved = moveCardsToRecycle(fresh.removed, state.cards, recycle, new Date().toISOString());
+      state.cards = moved.remaining;
+      recycle = moved.recycle;
+      if (!persistInventoryAndRecycle(prevCards, prevRecycle)){ renderAll(); return; }
       clearLastExtract();
-      toast("已删除 " + fresh.removed.length + " 张已提取卡");
+      toast("已移入回收站 " + moved.moved.length + " 张，可在设置里恢复");
       renderAll();
-    }, "确认删除");
+    }, "移入回收站");
 });
 $("cardList").addEventListener("click", function(e){
   var b = e.target.closest("[data-action]"); if (!b) return;
@@ -1705,10 +1939,23 @@ $("cardList").addEventListener("click", function(e){
     $("editCustomDenom").value = "";
     renderEditDenoms(); openSheet("denomOverlay");
   } else if (b.dataset.action === "delete"){
-    askConfirm("删除这张卡？", "卡号 " + card.number + " 将从本机库存删除，不能恢复。", function(){
-      state.cards = state.cards.filter(function(c){ return c.id !== card.id; });
-      if (save()) toast("已删除"); renderAll();
-    });
+    var deleteTail = card.number.length > 4 ? card.number.slice(-4) : card.number;
+    askConfirm("删除这张卡？",
+      "面额：" + denomLabel(card.denom) + "；卡号尾号：****" + deleteTail + "；状态：" +
+      (card.status === "extracted" ? "已提取" : "未提取") +
+      "。将移入回收站，保留 30 天，可在「设置 → 回收站」恢复到删除前的状态。",
+      function(){
+        var fresh = findCard(card.id);
+        if (!fresh){ toast("这张卡已不在库存里"); renderAll(); return; }
+        var prevCards = state.cards, prevRecycle = recycle;
+        var moved = moveCardsToRecycle([fresh], state.cards, recycle, new Date().toISOString());
+        state.cards = moved.remaining;
+        recycle = moved.recycle;
+        if (!persistInventoryAndRecycle(prevCards, prevRecycle)){ renderAll(); return; }
+        removeCardFromLastExtract(fresh);
+        toast("已移入回收站，可在设置里恢复");
+        renderAll();
+      }, "移入回收站");
   }
 });
 function renderEditDenoms(){
@@ -1734,6 +1981,80 @@ $("saveDenomBtn").addEventListener("click", function(){
   card.denom = denom;
   if (save()) toast("面额已保存");
   closeSheet("denomOverlay"); renderAll();
+});
+
+
+/* 回收站操作 */
+function restoreFromRecycle(ids, isBulk){
+  var prevCards = state.cards, prevRecycle = recycle, prevSeq = state.nextSeq;
+  var result = restoreRecycleItems(recycle, state.cards, ids, state.nextSeq, uid);
+  if (!result.restored.length){
+    toast(result.skippedDuplicates
+      ? "库存里已有相同卡号，未恢复（回收站里保留）"
+      : "没有可恢复的卡");
+    renderAll();
+    return;
+  }
+  state.cards = state.cards.concat(result.restored);
+  recycle = result.remainingRecycle;
+  state.nextSeq = result.nextSeq;
+  if (!persistInventoryAndRecycle(prevCards, prevRecycle, prevSeq)){ renderAll(); return; }
+  toast("已恢复 " + result.restored.length + " 张到库存（" + money(result.total) + "）" +
+    (result.skippedDuplicates ? "，跳过重复卡号 " + result.skippedDuplicates + " 张（仍在回收站）" : ""));
+  renderAll();
+}
+$("openRecycleBtn").addEventListener("click", function(){
+  ui.recycleLimit = LIST_PAGE_SIZE;
+  renderRecycle();
+  openSheet("recycleOverlay");
+});
+$("recycleLoadMoreBtn").addEventListener("click", function(){
+  ui.recycleLimit = nextListLimit(ui.recycleLimit, recycle.length, LIST_PAGE_SIZE);
+  renderRecycle();
+});
+$("recycleList").addEventListener("click", function(e){
+  var b = e.target.closest("[data-recycle-action]"); if (!b) return;
+  var item = recycle.filter(function(c){ return c.id === b.dataset.id; })[0];
+  if (!item){ toast("这张卡已不在回收站"); renderAll(); return; }
+  if (b.dataset.recycleAction === "restore"){
+    restoreFromRecycle([item.id], false);
+  } else if (b.dataset.recycleAction === "purge"){
+    var tail = item.number.length > 4 ? item.number.slice(-4) : item.number;
+    askConfirm("彻底删除这张卡？",
+      "面额：" + denomLabel(item.denom) + "；卡号尾号：****" + tail +
+      "。彻底删除后不能恢复，卡号卡密会从本机移除。",
+      function(){
+        var prevRecycle = recycle;
+        recycle = recycle.filter(function(c){ return c.id !== item.id; });
+        if (recycle.length === prevRecycle.length){ toast("这张卡已不在回收站"); renderAll(); return; }
+        if (!saveRecycle()){ recycle = prevRecycle; renderAll(); return; }
+        toast("已彻底删除");
+        renderAll();
+      }, "彻底删除");
+  }
+});
+$("restoreAllRecycleBtn").addEventListener("click", function(){
+  if (!recycle.length){ toast("回收站是空的"); return; }
+  var stats = recycleStats(recycle);
+  askConfirm("全部恢复回收站？",
+    "将恢复 " + stats.count + " 张卡（总面值 " + money(stats.total) +
+    "）到库存，恢复时回到删除前的状态（删除前未提取 " + stats.available.count +
+    " 张、已提取 " + stats.extracted.count + " 张）。库存里已有相同卡号的会跳过并保留在回收站。",
+    function(){ restoreFromRecycle(null, true); }, "全部恢复", false);
+});
+$("emptyRecycleBtn").addEventListener("click", function(){
+  if (!recycle.length){ toast("回收站是空的"); return; }
+  var stats = recycleStats(recycle);
+  askConfirm("清空回收站？",
+    "将彻底删除回收站里 " + stats.count + " 张卡（总面值 " + money(stats.total) +
+    "），不能恢复。库存里的卡不受影响。",
+    function(){
+      var prevRecycle = recycle;
+      recycle = [];
+      if (!saveRecycle()){ recycle = prevRecycle; renderAll(); return; }
+      toast("回收站已清空");
+      renderAll();
+    }, "清空回收站");
 });
 
 /* 提取 */
@@ -1810,11 +2131,17 @@ $("exportExcelBtn").addEventListener("click", function(){ exportInventory("xlsx"
 $("exportTxtBtn").addEventListener("click", function(){ exportInventory("txt"); });
 
 /* 设置：备份 */
+function backupCardPayload(c){
+  return { number: c.number, password: c.password, denom: c.denom, status: c.status,
+    seq: c.seq, createdAt: c.createdAt, extractedAt: c.extractedAt };
+}
 $("exportBtn").addEventListener("click", function(){
-  var payload = { app: "maoxiang-inventory", version: 1, exportedAt: new Date().toISOString(),
-    cards: sortedCards().map(function(c){
-      return { number: c.number, password: c.password, denom: c.denom, status: c.status,
-        seq: c.seq, createdAt: c.createdAt, extractedAt: c.extractedAt };
+  var payload = { app: "maoxiang-inventory", version: 2, exportedAt: new Date().toISOString(),
+    cards: sortedCards().map(backupCardPayload),
+    recycle: sortedRecycle().map(function(c){
+      var item = backupCardPayload(c);
+      item.deletedAt = c.deletedAt;
+      return item;
     }) };
   downloadBlob(new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" }),
     "maoxiang-backup-" + new Date().toISOString().slice(0, 10) + ".json");
@@ -1830,45 +2157,62 @@ $("backupFile").addEventListener("change", function(e){
       var data = JSON.parse(String(reader.result));
       var cards = Array.isArray(data) ? data : data.cards;
       if (!Array.isArray(cards)) throw new Error("bad");
-      var clean = cards.filter(function(c){ return c && c.number && c.password; }).map(function(c){
+      function cleanBackupCard(c){
         var d = (c.denom == null || c.denom === "") ? null : Number(c.denom);
         return { number: String(c.number), password: String(c.password),
           denom: (d != null && isFinite(d) && d > 0) ? d : null,
           status: c.status === "extracted" ? "extracted" : "available",
-          createdAt: c.createdAt || null, extractedAt: c.extractedAt || null };
-      });
-      if (!clean.length){ toast("备份文件里没有可导入的卡"); return; }
-      ui.pendingBackup = clean;
-      $("backupInfo").textContent = "备份里有 " + clean.length + " 张卡。合并导入会跳过本机已有的重复卡号；覆盖会先清空当前库存。";
+          createdAt: c.createdAt || null, extractedAt: c.extractedAt || null,
+          deletedAt: c.deletedAt || null };
+      }
+      var clean = cards.filter(function(c){ return c && c.number && c.password; }).map(cleanBackupCard);
+      var recycleCards = (!Array.isArray(data) && Array.isArray(data.recycle)) ? data.recycle : [];
+      var cleanRecycle = recycleCards.filter(function(c){ return c && c.number && c.password; }).map(cleanBackupCard);
+      if (!clean.length && !cleanRecycle.length){ toast("备份文件里没有可导入的卡"); return; }
+      ui.pendingBackup = { cards: clean, recycle: cleanRecycle };
+      $("backupInfo").textContent = "备份里有库存 " + clean.length + " 张、回收站 " + cleanRecycle.length +
+        " 张。合并导入会跳过本机库存或回收站已有的重复卡号；覆盖会用备份替换当前库存和回收站。";
       openSheet("backupOverlay");
     }catch(err){ toast("备份文件格式不对，无法导入"); }
   };
   reader.readAsText(file);
 });
 function applyBackup(overwrite){
-  var incoming = ui.pendingBackup || [];
-  if (overwrite) state.cards = [];
+  var pending = ui.pendingBackup || { cards: [], recycle: [] };
+  var incoming = pending.cards || [], incomingRecycle = pending.recycle || [];
+  var prevCards = state.cards, prevRecycle = recycle, prevSeq = state.nextSeq;
+  if (overwrite){ state.cards = []; recycle = []; }
   var existing = {};
   state.cards.forEach(function(c){ existing[c.number] = true; });
-  var added = 0, skipped = 0, now = new Date().toISOString();
+  recycle.forEach(function(c){ existing[c.number] = true; });
+  var added = 0, skipped = 0, addedRecycle = 0, skippedRecycle = 0, now = new Date().toISOString();
   incoming.forEach(function(v){
     if (existing[v.number]){ skipped++; return; }
     existing[v.number] = true; added++;
     state.cards.push({ id: uid(), number: v.number, password: v.password, denom: v.denom,
       status: v.status, seq: state.nextSeq++, createdAt: v.createdAt || now, extractedAt: v.extractedAt });
   });
+  incomingRecycle.forEach(function(v){
+    if (existing[v.number]){ skippedRecycle++; return; }
+    existing[v.number] = true; addedRecycle++;
+    recycle.push({ id: uid(), number: v.number, password: v.password, denom: v.denom,
+      status: v.status, seq: state.nextSeq++, createdAt: v.createdAt || now,
+      extractedAt: v.extractedAt, deletedAt: v.deletedAt || now });
+  });
+  recycle = purgeExpiredRecycle(recycle, Date.now(), RECYCLE_RETENTION_MS);
   ui.pendingBackup = null;
   closeSheet("backupOverlay");
-  if (save()){
+  if (persistInventoryAndRecycle(prevCards, prevRecycle, prevSeq)){
     if (overwrite) clearLastExtract();
-    toast("导入完成：新增 " + added + " 张" + (skipped ? "，跳过重复 " + skipped + " 张" : ""));
+    toast("导入完成：库存新增 " + added + " 张、回收站新增 " + addedRecycle + " 张" +
+      (skipped + skippedRecycle ? "，跳过重复 " + (skipped + skippedRecycle) + " 张" : ""));
   }
   renderAll();
 }
 $("backupMergeBtn").addEventListener("click", function(){ applyBackup(false); });
 $("backupOverwriteBtn").addEventListener("click", function(){
   closeSheet("backupOverlay");
-  askConfirm("覆盖当前库存？", "当前本机库存会被备份内容替换，不能恢复。建议先导出一份当前备份。", function(){
+  askConfirm("覆盖当前库存？", "当前本机库存和回收站会被备份内容替换，不能恢复。建议先导出一份当前备份。", function(){
     applyBackup(true);
   });
 });
@@ -1906,7 +2250,7 @@ function openClearAuth(){
     return;
   }
   $("clearAuthText").textContent = "将清空全部库存 " + state.cards.length + " 张（未提取 " + available +
-    " / 已提取 " + extracted + "），此操作无法撤销。建议先导出备份。请输入密码或使用面容验证。";
+    " / 已提取 " + extracted + "），此操作无法撤销，不会进入回收站；回收站不受影响。建议先导出备份。请输入密码或使用面容验证。";
   $("clearAuthForm").hidden = false;
   $("clearNoPassword").hidden = true;
   $("clearAuthInput").inputMode = lockSettings.passwordKind === "pin" ? "numeric" : "text";
@@ -2064,7 +2408,7 @@ $("installBtn").addEventListener("click", function(){
 });
 
 /* Service Worker：离线缓存应用外壳，不碰库存数据；联网时自动更新到新版 */
-var APP_VERSION = "v10";
+var APP_VERSION = "v11";
 var swRegistration = null;
 var swHadController = ("serviceWorker" in navigator) && !!navigator.serviceWorker.controller;
 var swReloading = false;
@@ -2183,6 +2527,8 @@ document.addEventListener("touchmove", function(e){
 
 loadUiPrefs();
 load();
+loadRecycle();
+purgeRecycleOnLoad();
 initLock();
 renderAll();
 </script>
