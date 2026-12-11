@@ -2,7 +2,7 @@
 /* 猫享卡库存 Service Worker
    只缓存应用外壳（页面、清单、图标），不缓存、不上传任何库存数据。
    库存数据保存在 localStorage，更新缓存不会清除库存。 */
-var CACHE_NAME = "maoxiang-shell-v22";
+var CACHE_NAME = "maoxiang-shell-v23";
 var APP_SHELL = [
   "./",
   "./index.html",
