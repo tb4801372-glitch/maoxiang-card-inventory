@@ -114,6 +114,13 @@ textarea:focus,.search:focus,select:focus,input:focus{outline:2px solid var(--ac
 .ocr-progress{height:8px;border-radius:99px;background:var(--surface2);overflow:hidden;margin-top:8px}
 .ocr-progress i{display:block;height:100%;width:0;background:var(--accent);border-radius:99px;transition:width .2s}
 .ocr-cancel{margin-top:10px}
+.ocr-file-list{margin-top:10px;display:grid;gap:8px}
+.ocr-file-row{display:flex;align-items:center;gap:10px;padding:8px 10px;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
+.ocr-file-row img{width:44px;height:44px;object-fit:cover;border-radius:9px;flex:0 0 auto;background:var(--surface2)}
+.ocr-file-meta{flex:1;min-width:0}
+.ocr-file-name{color:var(--text);font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ocr-file-result{font-size:.88rem}
+.ocr-file-result.ok{color:var(--green)} .ocr-file-result.bad{color:var(--red)}
 .preview-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
 .preview-box{background:var(--surface2);border-radius:15px;padding:13px;text-align:center}
 .preview-box b{display:block;font-size:1.45rem}.preview-box span{color:var(--muted);font-size:.88rem}
@@ -273,19 +280,20 @@ body.locked>*:not(#lockScreen){pointer-events:none!important}
       <div class="field-label">拍照 / 选图片识别</div>
       <div class="ocr-actions">
         <button class="btn accent-soft" id="ocrCameraBtn" type="button">拍照识别</button>
-        <button class="btn accent-soft" id="ocrAlbumBtn" type="button">从相册选图</button>
+        <button class="btn accent-soft" id="ocrAlbumBtn" type="button">从相册选图（可多选）</button>
       </div>
       <input type="file" id="ocrCameraInput" accept="image/*" capture="environment" hidden>
-      <input type="file" id="ocrAlbumInput" accept="image/*" hidden>
+      <input type="file" id="ocrAlbumInput" accept="image/*" multiple hidden>
       <div class="ocr-preview" id="ocrPreview" hidden>
         <img id="ocrPreviewImg" alt="待识别图片预览">
         <div class="ocr-status">
           <div id="ocrStatusText">选择图片后在本机识别卡号卡密。</div>
           <div class="ocr-progress" id="ocrProgressWrap" hidden><i id="ocrProgressBar"></i></div>
           <button class="btn small danger ocr-cancel" id="ocrCancelBtn" type="button" hidden>取消识别</button>
+          <div class="ocr-file-list" id="ocrFileList" hidden></div>
         </div>
       </div>
-      <p class="hint">图片只在本机识别，不会上传到服务器。首次使用需要联网下载识别引擎（约几 MB），之后浏览器会缓存。识别结果会填到下面输入框，不会自动导入，请核对每一位数字后再点导入。</p>
+      <p class="hint">图片只在本机识别，不会上传到服务器。首次使用需要联网下载识别引擎（约几 MB），之后浏览器会缓存。从相册可一次多选（最多 20 张），会一张一张排队识别。识别结果会填到下面输入框，不会自动导入，请核对每一位数字后再点导入。</p>
       <div class="field-label">批量粘贴卡号卡密</div>
       <textarea id="importText" placeholder="可按面额分段粘贴，例如：&#10;面值100&#10;1111111111111111 111111&#10;2222222222222222 222222&#10;面值200&#10;3333333333333333 333333"></textarea>
       <p class="hint">可直接粘贴带面额标题的分段文本，如「面值100」下面跟卡号卡密、「面值200」下面再跟卡号卡密，系统会自动识别每段面额。也支持面额100、100面值、¥100、100元等标题。卡号和卡密可用空格、Tab、逗号、中文逗号或分号分隔；第三列面额优先于标题面额，整批面额只在没有标题和第三列时使用。</p>
@@ -2700,7 +2708,46 @@ function parseOcrText(text){
 }
 
 var OCR_CDN = "https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js";
+var OCR_MAX_IMAGES = 20;
 var ocrWorker = null, ocrRunning = false, ocrCancelled = false, ocrPreviewUrl = null;
+var ocrThumbUrls = [], ocrBatch = null;
+function capOcrFiles(files){
+  var list = Array.prototype.slice.call(files || []);
+  return { files: list.slice(0, OCR_MAX_IMAGES), total: list.length,
+    overflow: Math.max(0, list.length - OCR_MAX_IMAGES) };
+}
+function aggregateOcrResults(results){
+  /* 跨图去重（同一卡号+卡密只保留一张），按面额标题分组输出，
+     无标题的卡放最前面，避免被前面的面额标题误归类。 */
+  var groups = [], groupByKey = {}, seen = {}, count = 0, duplicates = 0;
+  (results || []).forEach(function(r){
+    var header = null;
+    ((r && r.lines) || []).forEach(function(line){
+      var h = parseDenomHeader(line);
+      if (h != null && !isNaN(h)){ header = h; return; }
+      if (seen[line]){ duplicates++; return; }
+      seen[line] = true;
+      var key = header == null ? "none" : String(header);
+      if (!groupByKey[key]){
+        groupByKey[key] = { header: header, lines: [] };
+        groups.push(groupByKey[key]);
+      }
+      groupByKey[key].lines.push(line);
+      count++;
+    });
+  });
+  groups.sort(function(a, b){
+    if (a.header == null) return -1;
+    if (b.header == null) return 1;
+    return 0;
+  });
+  var out = [];
+  groups.forEach(function(g){
+    if (g.header != null) out.push("面值" + g.header);
+    out = out.concat(g.lines);
+  });
+  return { lines: out, count: count, duplicates: duplicates, text: out.join("\n") };
+}
 function loadOcrEngine(){
   if (window.Tesseract && window.Tesseract.createWorker) return Promise.resolve(window.Tesseract);
   return new Promise(function(resolve, reject){
@@ -2745,6 +2792,37 @@ function prepareOcrImage(file){
     img.src = url;
   });
 }
+function renderOcrFileList(batch){
+  var list = $("ocrFileList");
+  list.innerHTML = "";
+  list.hidden = batch.files.length <= 1;
+  if (list.hidden) return;
+  batch.files.forEach(function(file, i){
+    var row = document.createElement("div");
+    row.className = "ocr-file-row";
+    var img = document.createElement("img");
+    img.alt = "";
+    img.src = batch.thumbUrls[i];
+    var meta = document.createElement("div");
+    meta.className = "ocr-file-meta";
+    var name = document.createElement("div");
+    name.className = "ocr-file-name";
+    name.textContent = (i + 1) + ". " + (file.name || ("图片" + (i + 1)));
+    var result = document.createElement("div");
+    result.className = "ocr-file-result";
+    result.id = "ocrFileResult" + i;
+    result.textContent = "等待识别";
+    meta.appendChild(name); meta.appendChild(result);
+    row.appendChild(img); row.appendChild(meta);
+    list.appendChild(row);
+  });
+}
+function setOcrFileResult(i, text, cls){
+  var el = $("ocrFileResult" + i);
+  if (!el) return;
+  el.textContent = text;
+  el.className = "ocr-file-result" + (cls ? " " + cls : "");
+}
 function finishOcr(){
   ocrRunning = false;
   $("ocrCancelBtn").hidden = true;
@@ -2755,61 +2833,117 @@ function finishOcr(){
     try { w.terminate(); } catch (e) {}
   }
 }
-function runOcr(file){
-  if (!file || ocrRunning) return;
+function finalizeOcrBatch(batch, cancelled, engineFailed){
+  if (!batch || batch.finalized) return;
+  batch.finalized = true;
+  var agg = aggregateOcrResults(batch.results);
+  if (agg.count){
+    var box = $("importText");
+    box.value = box.value.trim() ? box.value.replace(/\s+$/, "") + "\n" + agg.text : agg.text;
+    renderImport();
+  }
+  var bad = batch.emptyCount + batch.failCount;
+  var summary;
+  if (engineFailed && !agg.count){
+    summary = "识别失败：首次使用需要联网下载识别引擎，请检查网络后重试；也可以手动粘贴卡号卡密。";
+    toast("识别失败，请检查网络或手动粘贴");
+  } else if (!agg.count){
+    summary = (cancelled ? "已取消识别，未识别到卡号卡密。" :
+      "共选 " + batch.selectedTotal + " 张图，没有识别到卡号卡密。请换更清晰、光线均匀的图片，或手动粘贴。");
+    toast("没有识别到卡号卡密");
+  } else {
+    summary = (cancelled ? "已取消识别，已保留取消前识别到的结果。" : "") +
+      "共选 " + batch.selectedTotal + " 张图，识别到 " + agg.count + " 张卡" +
+      (agg.duplicates ? "（已去掉 " + agg.duplicates + " 张重复）" : "") +
+      (bad ? "，" + bad + " 张图未识别到/失败" : "") +
+      (batch.overflow ? "，超过上限的 " + batch.overflow + " 张图未处理" : "") +
+      "。已填入下方输入框（追加，不覆盖原有内容）。请核对每一位数字，识别可能出错，确认无误后再点导入。";
+    toast("识别到 " + agg.count + " 张，请核对数字");
+    $("importText").scrollIntoView({ behavior: "smooth", block: "center" });
+  }
+  setOcrStatus(summary, null);
+  finishOcr();
+}
+function runOcr(files){
+  var capped = capOcrFiles(files);
+  if (!capped.files.length || ocrRunning) return;
   ocrRunning = true; ocrCancelled = false;
   $("ocrCameraBtn").disabled = true;
   $("ocrAlbumBtn").disabled = true;
   $("ocrCancelBtn").hidden = false;
+  ocrThumbUrls.forEach(function(u){ URL.revokeObjectURL(u); });
+  ocrThumbUrls = capped.files.map(function(f){ return URL.createObjectURL(f); });
+  var batch = ocrBatch = {
+    files: capped.files, selectedTotal: capped.total, overflow: capped.overflow,
+    thumbUrls: ocrThumbUrls, results: [], emptyCount: 0, failCount: 0,
+    current: 0, finalized: false
+  };
+  renderOcrFileList(batch);
   if (ocrPreviewUrl) URL.revokeObjectURL(ocrPreviewUrl);
-  ocrPreviewUrl = URL.createObjectURL(file);
+  ocrPreviewUrl = URL.createObjectURL(capped.files[0]);
   $("ocrPreviewImg").src = ocrPreviewUrl;
-  setOcrStatus("正在加载识别引擎（首次使用需联网下载，图片只在本机识别）…", 0);
+  setOcrStatus("正在加载识别引擎（首次使用需联网下载，图片只在本机识别）…" +
+    (capped.overflow ? "已选 " + capped.total + " 张图，最多处理前 " + OCR_MAX_IMAGES + " 张。" : ""), 0);
   loadOcrEngine().then(function(Tesseract){
-    if (ocrCancelled) throw new Error("cancelled");
+    if (batch.finalized || batch !== ocrBatch) return null;
     return Tesseract.createWorker(["chi_sim", "eng"], 1, {
       cacheMethod: "write",
       logger: function(m){
-        if (ocrCancelled) return;
+        if (batch.finalized || ocrCancelled) return;
         var label = {
           "loading tesseract core": "正在加载识别引擎…",
           "initializing tesseract": "正在初始化识别引擎…",
           "loading language traineddata": "正在下载识别语言包（首次需联网）…",
           "initializing api": "正在初始化识别…",
-          "recognizing text": "正在识别图片中的卡号卡密…"
+          "recognizing text": "正在识别第 " + (batch.current + 1) + "/" + batch.files.length + " 张图…"
         }[m.status] || "正在识别…";
-        setOcrStatus(label, typeof m.progress === "number" ? m.progress : null);
+        var p = typeof m.progress === "number" ? m.progress : null;
+        if (m.status === "recognizing text" && p != null)
+          p = (batch.current + p) / batch.files.length;
+        setOcrStatus(label, p);
       }
     });
   }).then(function(worker){
+    if (!worker) return;
+    if (batch.finalized || batch !== ocrBatch){
+      try { worker.terminate(); } catch (e) {}
+      return;
+    }
     ocrWorker = worker;
-    if (ocrCancelled) throw new Error("cancelled");
-    return prepareOcrImage(file).then(function(image){
-      if (ocrCancelled) throw new Error("cancelled");
-      return worker.recognize(image);
-    });
-  }).then(function(result){
-    if (ocrCancelled) return;
-    var parsed = parseOcrText(result && result.data ? result.data.text : "");
-    if (!parsed.count){
-      setOcrStatus("没有识别到卡号卡密。请换一张更清晰、光线均匀的图片，或手动粘贴。", null);
-      toast("没有识别到卡号卡密");
-      return;
-    }
-    var box = $("importText");
-    box.value = box.value.trim() ? box.value.replace(/\s+$/, "") + "\n" + parsed.text : parsed.text;
-    renderImport();
-    setOcrStatus("识别到 " + parsed.count + " 张，已填入下方输入框（追加，不覆盖原有内容）。请核对每一位数字，识别可能出错，确认无误后再点导入。", null);
-    toast("识别到 " + parsed.count + " 张，请核对数字");
-    box.scrollIntoView({ behavior: "smooth", block: "center" });
-  }).catch(function(err){
-    if (ocrCancelled || (err && err.message === "cancelled")){
-      setOcrStatus("已取消识别。", null);
-      return;
-    }
-    setOcrStatus("识别失败：首次使用需要联网下载识别引擎，请检查网络后重试；也可以手动粘贴卡号卡密。", null);
-    toast("识别失败，请检查网络或手动粘贴");
-  }).then(finishOcr, finishOcr);
+    /* 顺序逐张识别，复用同一个 worker；单张失败跳过继续 */
+    var step = function(i){
+      if (batch.finalized) return Promise.resolve();
+      if (i >= batch.files.length){ finalizeOcrBatch(batch, false, false); return Promise.resolve(); }
+      batch.current = i;
+      if (ocrPreviewUrl) URL.revokeObjectURL(ocrPreviewUrl);
+      ocrPreviewUrl = URL.createObjectURL(batch.files[i]);
+      $("ocrPreviewImg").src = ocrPreviewUrl;
+      setOcrFileResult(i, "识别中…", "");
+      setOcrStatus("正在识别第 " + (i + 1) + "/" + batch.files.length + " 张图…", i / batch.files.length);
+      return prepareOcrImage(batch.files[i]).then(function(image){
+        if (batch.finalized) return null;
+        return worker.recognize(image);
+      }).then(function(result){
+        if (batch.finalized) return;
+        var parsed = parseOcrText(result && result.data ? result.data.text : "");
+        if (parsed.count){
+          batch.results.push(parsed);
+          setOcrFileResult(i, "识别到 " + parsed.count + " 张", "ok");
+        } else {
+          batch.emptyCount++;
+          setOcrFileResult(i, "未识别到卡号卡密", "bad");
+        }
+      }).catch(function(){
+        if (batch.finalized) return;
+        batch.failCount++;
+        setOcrFileResult(i, "识别失败，已跳过", "bad");
+      }).then(function(){ return step(i + 1); });
+    };
+    return step(0);
+  }).catch(function(){
+    if (batch.finalized) return;
+    finalizeOcrBatch(batch, ocrCancelled, true);
+  });
 }
 
 /* 导入 */
@@ -2818,16 +2952,16 @@ $("ocrCameraBtn").addEventListener("click", function(){ $("ocrCameraInput").clic
 $("ocrAlbumBtn").addEventListener("click", function(){ $("ocrAlbumInput").click(); });
 [$("ocrCameraInput"), $("ocrAlbumInput")].forEach(function(input){
   input.addEventListener("change", function(){
-    var file = input.files && input.files[0];
+    var files = input.files ? Array.prototype.slice.call(input.files) : [];
     input.value = "";
-    if (file) runOcr(file);
+    if (files.length) runOcr(files);
   });
 });
 $("ocrCancelBtn").addEventListener("click", function(){
   ocrCancelled = true;
-  setOcrStatus("正在取消识别…", null);
-  finishOcr();
-  setOcrStatus("已取消识别。", null);
+  /* 取消后保留已识别结果并追加到输入框 */
+  if (ocrBatch && !ocrBatch.finalized) finalizeOcrBatch(ocrBatch, true, false);
+  else { finishOcr(); setOcrStatus("已取消识别。", null); }
 });
 $("customDenom").addEventListener("input", renderImport);
 $("batchDenoms").addEventListener("click", function(e){
@@ -3169,7 +3303,7 @@ $("installBtn").addEventListener("click", function(){
 });
 
 /* Service Worker：离线缓存应用外壳，不碰库存数据；联网时自动更新到新版 */
-var APP_VERSION = "v13";
+var APP_VERSION = "v14";
 var swRegistration = null;
 var swHadController = ("serviceWorker" in navigator) && !!navigator.serviceWorker.controller;
 var swReloading = false;
