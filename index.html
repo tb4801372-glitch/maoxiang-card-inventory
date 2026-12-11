@@ -159,6 +159,16 @@ textarea:focus,.search:focus,select:focus,input:focus{outline:2px solid var(--ac
 .batch-delete[hidden]{display:none}
 .recycle-entry{width:100%;margin-top:12px}
 .segmented.four{grid-template-columns:repeat(4,1fr)}
+.segmented.two{grid-template-columns:1fr 1fr}
+.more-actions{display:flex;flex-wrap:wrap;gap:9px;width:100%}
+.more-actions[hidden]{display:none}
+.filter-toggle{width:100%;display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px;text-align:left}
+.filter-toggle[aria-expanded="false"] .chevron{transform:rotate(-90deg)}
+.sub-title{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin:18px 4px 10px}
+.sub-title:first-child{margin-top:4px}
+.sub-title h3{font-size:1.02rem;margin:0}
+.sub-title span{color:var(--muted);font-size:.88rem}
+.stats-empty{color:var(--muted);text-align:center;padding:18px 8px}
 .log-item{padding:14px 16px}
 .log-head{display:flex;justify-content:space-between;gap:12px;align-items:baseline}
 .log-type{font-weight:800}.log-time{color:var(--muted);font-size:.86rem;white-space:nowrap}
@@ -235,16 +245,20 @@ body.locked>*:not(#lockScreen){pointer-events:none!important}
     </div>
 
     <div class="section-title">
-      <button class="collapse-head" id="groupToggle" type="button" aria-expanded="true" aria-controls="groupPanel">
-        <h2>按面额统计</h2>
-        <span class="collapse-meta"><span id="groupSummary">未提取 / 已提取</span><span id="groupToggleLabel">收起</span><span class="chevron" aria-hidden="true">⌄</span></span>
+      <button class="collapse-head" id="groupToggle" type="button" aria-expanded="false" aria-controls="groupPanel">
+        <h2>库存统计</h2>
+        <span class="collapse-meta"><span id="groupSummary">面额 / 渠道</span><span id="groupToggleLabel">展开</span><span class="chevron" aria-hidden="true">⌄</span></span>
       </button>
     </div>
-    <div class="collapse-panel" id="groupPanel"><div class="card" id="groupList"></div></div>
-
-    <div id="channelStatsWrap" hidden>
-      <div class="section-title"><h2>按渠道统计</h2><span id="channelStatsSummary"></span></div>
-      <div class="card" id="channelGroupList"></div>
+    <div class="collapse-panel" id="groupPanel" hidden>
+      <div class="card">
+        <div class="segmented two" id="statsTabSeg" aria-label="统计方式">
+          <button type="button" data-stats-tab="denom" class="on" aria-pressed="true">按面额</button>
+          <button type="button" data-stats-tab="channel" aria-pressed="false">按渠道</button>
+        </div>
+        <div id="groupList"></div>
+        <div id="channelGroupList" hidden></div>
+      </div>
     </div>
 
     <div class="section-title"><h2>库存明细</h2><span id="listCount"></span></div>
@@ -254,13 +268,18 @@ body.locked>*:not(#lockScreen){pointer-events:none!important}
       <button data-status="extracted" aria-pressed="false">已提取</button>
       <button data-status="all" aria-pressed="false">全部</button>
     </div>
-    <div class="filter-row">
-      <label for="denomFilter">面额</label>
-      <select id="denomFilter"></select>
-    </div>
-    <div class="filter-row">
-      <label for="channelFilter">渠道</label>
-      <select id="channelFilter"></select>
+    <button class="btn filter-toggle" id="filterToggle" type="button" aria-expanded="false" aria-controls="filterPanel">
+      <span id="filterToggleLabel">筛选</span><span class="chevron" aria-hidden="true">⌄</span>
+    </button>
+    <div id="filterPanel" hidden>
+      <div class="filter-row">
+        <label for="denomFilter">面额</label>
+        <select id="denomFilter"></select>
+      </div>
+      <div class="filter-row">
+        <label for="channelFilter">渠道</label>
+        <select id="channelFilter"></select>
+      </div>
     </div>
     <button class="btn danger batch-delete" id="deleteExtractedBtn" type="button" disabled hidden>批量删除已提取（0 张）</button>
     <div id="cardList"></div>
@@ -331,26 +350,41 @@ body.locked>*:not(#lockScreen){pointer-events:none!important}
     <div class="section-title" style="margin-top:4px"><h2>库存</h2></div>
     <div class="card" id="settingsStats"></div>
 
-    <div class="section-title"><h2>回收站</h2><span id="recycleEntrySummary"></span></div>
+    <div class="section-title">
+      <button class="collapse-head" id="auditToggle" type="button" aria-expanded="false" aria-controls="auditPanel">
+        <h2>查账工具</h2>
+        <span class="collapse-meta"><span id="auditSummary">回收站 0 张</span><span id="auditToggleLabel">展开</span><span class="chevron" aria-hidden="true">⌄</span></span>
+      </button>
+    </div>
+    <div class="collapse-panel" id="auditPanel" hidden>
+    <div class="sub-title"><h3>回收站</h3><span id="recycleEntrySummary"></span></div>
     <div class="card" id="recycleSettingsCard">
       <div id="recycleStats"></div>
       <p class="hint">删除的卡先进入回收站，保留 30 天，超期自动彻底删除。恢复时回到删除前的状态：已提取的恢复后仍是已提取，不会变成未提取被重复发放。清空全部库存不会进入回收站，也不会影响回收站。</p>
       <button class="btn accent-soft recycle-entry" id="openRecycleBtn" type="button">查看回收站</button>
     </div>
 
-    <div class="section-title"><h2>操作日志</h2><span id="logEntrySummary"></span></div>
+    <div class="sub-title"><h3>操作日志</h3><span id="logEntrySummary"></span></div>
     <div class="card">
       <p class="hint" style="margin-top:0">记录导入、提取、删除、恢复、导出、备份和盘点等操作，只记张数、面值、面额分布和卡号尾号，不记完整卡号和卡密。最多保留最近 1000 条，超出的旧记录自动删除。</p>
       <button class="btn accent-soft recycle-entry" id="openLogBtn" type="button">查看操作日志</button>
     </div>
 
-    <div class="section-title"><h2>盘点对账</h2></div>
+    <div class="sub-title"><h3>盘点对账</h3></div>
     <div class="card">
       <p class="hint" style="margin-top:0">按面额生成未提取、已提取、回收站和合计快照，填入实盘未提取张数后自动算差异，可保存盘点记录或导出盘点表。</p>
       <button class="btn accent-soft recycle-entry" id="openStocktakeBtn" type="button">开始盘点对账</button>
     </div>
 
-    <div class="section-title"><h2>应用锁</h2></div>
+    </div>
+
+    <div class="section-title">
+      <button class="collapse-head" id="lockToggle" type="button" aria-expanded="false" aria-controls="lockPanel">
+        <h2>应用锁</h2>
+        <span class="collapse-meta"><span id="lockEntryState">未开启</span><span id="lockToggleLabel">展开</span><span class="chevron" aria-hidden="true">⌄</span></span>
+      </button>
+    </div>
+    <div class="collapse-panel" id="lockPanel" hidden>
     <div class="card" id="lockSettingsCard">
       <p class="hint" style="margin-top:0">开启后，打开小程序或切到后台超时回来时，需要先输入密码（或面容解锁）才能看库存。这是打开小程序时的解锁门，防别人拿手机误看；库存仍保存在本机、不会加密。忘记密码无法找回，只能清除网站数据，库存也会丢，开启前请先导出备份并记住密码。</p>
       <div class="setting-row"><span>密码解锁</span><b id="lockPasswordState">未设置</b></div>
@@ -371,7 +405,16 @@ body.locked>*:not(#lockScreen){pointer-events:none!important}
       <p class="hint" id="lockSupportHint"></p>
     </div>
 
-    <div class="section-title"><h2>导出表格 / 文本</h2></div>
+    </div>
+
+    <div class="section-title">
+      <button class="collapse-head" id="exportBackupToggle" type="button" aria-expanded="false" aria-controls="exportBackupPanel">
+        <h2>导出 / 备份</h2>
+        <span class="collapse-meta"><span>Excel · TXT · 备份</span><span id="exportBackupToggleLabel">展开</span><span class="chevron" aria-hidden="true">⌄</span></span>
+      </button>
+    </div>
+    <div class="collapse-panel" id="exportBackupPanel" hidden>
+    <div class="sub-title"><h3>导出表格 / 文本</h3></div>
     <div class="card">
       <p class="hint" style="margin-top:0">选择导出范围后，可导出 Excel（.xlsx）或 TXT。导出文件包含明文卡号和卡密，请妥善保存，不要发到公开渠道。</p>
       <div class="segmented" id="exportScopeSeg" aria-label="导出范围">
@@ -386,7 +429,7 @@ body.locked>*:not(#lockScreen){pointer-events:none!important}
       <p class="hint">Excel 中卡号、卡密按文本保存，保留开头 0；列为卡号、卡密、面额、状态、渠道、导入时间、提取时间。导出只含库存，不含回收站。</p>
     </div>
 
-    <div class="section-title"><h2>备份</h2></div>
+    <div class="sub-title"><h3>备份</h3></div>
     <div class="card">
       <p class="hint" style="margin-top:0">库存、回收站和操作日志只保存在这台设备的浏览器里，不上传、不共用。备份包含库存、回收站和操作日志；换手机前请先导出备份，再在新手机导入。</p>
       <div class="actions">
@@ -394,6 +437,8 @@ body.locked>*:not(#lockScreen){pointer-events:none!important}
         <button class="btn" id="importBackupBtn">导入备份</button>
         <input type="file" id="backupFile" accept="application/json,.json" hidden>
       </div>
+    </div>
+
     </div>
 
     <div class="section-title"><h2>版本与更新</h2></div>
@@ -642,7 +687,8 @@ var ui = {
   tab: "inventory", statusFilter: "available", denomFilter: "all", channelFilter: "all", search: "",
   qty: 1, extractDenom: "all", batchDenom: null, batchDenomTouched: false,
   editCardId: null, editDenom: null, editChannelCardId: null, lastExtracted: [], pendingBackup: null, confirmAction: null,
-  groupExpanded: true, exportScope: "all", listLimit: LIST_PAGE_SIZE, recycleLimit: LIST_PAGE_SIZE,
+  groupExpanded: false, statsTab: "denom", filterExpanded: false, filterTouched: false,
+  auditExpanded: false, lockExpanded: false, exportBackupExpanded: false, exportScope: "all", listLimit: LIST_PAGE_SIZE, recycleLimit: LIST_PAGE_SIZE,
   logFilter: "all", logLimit: LIST_PAGE_SIZE, stocktake: null, stocktakeActual: {}
 };
 function loadUiPrefs(){
@@ -651,7 +697,7 @@ function loadUiPrefs(){
     if (!raw) return;
     var prefs = JSON.parse(raw);
     if (prefs && typeof prefs.groupExpanded === "boolean") ui.groupExpanded = prefs.groupExpanded;
-  }catch(e){ /* 界面偏好损坏时使用默认展开 */ }
+  }catch(e){ /* 界面偏好损坏时使用默认收起 */ }
 }
 function saveUiPrefs(){
   try{ localStorage.setItem(UI_STORAGE_KEY, JSON.stringify({ groupExpanded: ui.groupExpanded })); }catch(e){}
@@ -662,6 +708,54 @@ function applyGroupExpanded(){
   toggle.setAttribute("aria-expanded", ui.groupExpanded ? "true" : "false");
   $("groupToggleLabel").textContent = ui.groupExpanded ? "收起" : "展开";
   panel.hidden = !ui.groupExpanded;
+}
+
+function applyStatsTab(){
+  var seg = $("statsTabSeg");
+  if (seg) Array.prototype.forEach.call(seg.children, function(b){
+    var on = b.dataset.statsTab === ui.statsTab;
+    b.classList.toggle("on", on);
+    b.setAttribute("aria-pressed", on ? "true" : "false");
+  });
+  var denomEl = $("groupList"), channelEl = $("channelGroupList");
+  if (denomEl) denomEl.hidden = ui.statsTab !== "denom";
+  if (channelEl) channelEl.hidden = ui.statsTab !== "channel";
+}
+function applyCollapse(toggleId, panelId, labelId, expanded){
+  var toggle = $(toggleId), panel = $(panelId);
+  if (!toggle || !panel) return;
+  toggle.setAttribute("aria-expanded", expanded ? "true" : "false");
+  if (labelId && $(labelId)) $(labelId).textContent = expanded ? "收起" : "展开";
+  panel.hidden = !expanded;
+}
+function filterSummaryText(denomText, channelText){
+  var parts = [];
+  if (denomText) parts.push(denomText);
+  if (channelText) parts.push(channelText);
+  return parts.length ? "筛选：" + parts.join(" · ") : "筛选";
+}
+function updateFilterToggle(){
+  var denomSel = $("denomFilter"), channelSel = $("channelFilter");
+  var denomText = denomSel && denomSel.value !== "all" && denomSel.selectedIndex >= 0
+    ? denomSel.options[denomSel.selectedIndex].textContent : "";
+  var channelText = channelSel && channelSel.value !== "all" && channelSel.selectedIndex >= 0
+    ? channelSel.options[channelSel.selectedIndex].textContent : "";
+  var active = !!(denomText || channelText);
+  if (active && !ui.filterTouched) ui.filterExpanded = true;
+  var label = $("filterToggleLabel");
+  if (label) label.textContent = filterSummaryText(denomText, channelText);
+  applyCollapse("filterToggle", "filterPanel", null, ui.filterExpanded);
+}
+function batchDenomPresets(cards, selected){
+  var seen = {}, out = [];
+  (cards || []).forEach(function(c){
+    if (c && c.denom != null && isFinite(Number(c.denom)) && !seen[String(c.denom)]){
+      seen[String(c.denom)] = true; out.push(Number(c.denom));
+    }
+  });
+  if (!out.length) out = [100, 200, 300, 500];
+  if (selected != null && isFinite(Number(selected)) && out.indexOf(Number(selected)) < 0) out.push(Number(selected));
+  return out.sort(function(a,b){ return a - b; });
 }
 
 function $(id){ return document.getElementById(id); }
@@ -928,6 +1022,8 @@ function renderRecycle(){
   var stats = recycleStats(recycle);
   var summary = $("recycleEntrySummary");
   if (summary) summary.textContent = stats.count + " 张 · " + money(stats.total);
+  var auditSummary = $("auditSummary");
+  if (auditSummary) auditSummary.textContent = "回收站 " + stats.count + " 张 · " + money(stats.total);
   var statsEl = $("recycleStats");
   if (statsEl) statsEl.innerHTML = recycleStatsHtml();
   var overlayStats = $("recycleOverlayStats");
@@ -1277,9 +1373,9 @@ function renderStats(){
     return '<div class="group-row"><div><div class="group-name">' + esc(denomLabel(g.denom)) + '</div>' +
       '<div class="group-sub">未提取 ' + g.available + ' 张 · 已提取 ' + g.extracted + ' 张</div></div>' +
       '<div class="group-money">' + money(g.availableMoney) + '<div class="group-sub">全部 ' + money(g.allMoney) + '</div></div></div>';
-  }).join("") : '<div class="empty">还没有库存，去「导入」页粘贴卡号卡密添加第一批卡。</div>';
-  $("groupSummary").textContent = gs.length ? gs.length + " 种面额 · 未提取 / 已提取" : "暂无库存";
+  }).join("") : '<div class="stats-empty">还没有库存，去「导入」页粘贴卡号卡密添加第一批卡。</div>';
   applyGroupExpanded();
+  applyStatsTab();
   var extractedMoney = extracted.reduce(function(sum,c){ return sum + (c.denom || 0); }, 0);
   var deleteBtn = $("deleteExtractedBtn");
   deleteBtn.hidden = ui.statusFilter !== "extracted";
@@ -1294,18 +1390,18 @@ function renderStats(){
     '<div class="setting-row"><span>全部库存总面值</span><b>' + money(allMoney) + '</b></div>' +
     '<div class="setting-row"><span>回收站</span><b>' + recycle.length + ' 张 · ' +
     money(recycle.reduce(function(sum,c){ return sum + (c.denom || 0); }, 0)) + '</b></div>';
-  // 按渠道统计（有渠道时显示）
+  // 按渠道统计（库存统计的「按渠道」页签；无渠道时显示提示）
   var channelGroups = channelStats(state.cards);
   var hasChannel = channelGroups.some(function(g){ return !!g.channel; });
-  $("channelStatsWrap").hidden = !hasChannel;
-  if (hasChannel){
-    $("channelStatsSummary").textContent = channelGroups.filter(function(g){ return g.channel; }).length + " 个渠道";
-    $("channelGroupList").innerHTML = channelGroups.map(function(g){
+  var channelCount = channelGroups.filter(function(g){ return g.channel; }).length;
+  $("groupSummary").textContent = state.cards.length
+    ? gs.length + " 种面额 · " + channelCount + " 个渠道" : "暂无库存";
+  $("channelGroupList").innerHTML = hasChannel ? channelGroups.map(function(g){
       return '<div class="group-row"><div><div class="group-name">' + esc(channelLabel(g.channel)) + '</div>' +
         '<div class="group-sub">未提取 ' + g.available + ' 张 · 已提取 ' + g.extracted + ' 张 · 共 ' + g.count + ' 张</div></div>' +
         '<div class="group-money">' + money(g.availableMoney) + '<div class="group-sub">全部 ' + money(g.total) + '</div></div></div>';
-    }).join("");
-  }
+    }).join("")
+    : '<div class="stats-empty">还没有设置渠道的卡。导入时填进货渠道，或在卡片「更多」里设渠道后，这里会按渠道统计。</div>';
   // 渠道筛选下拉
   var channelSel = $("channelFilter"), channelCur = ui.channelFilter;
   var hasUnsetChannel = state.cards.some(function(c){ return !normalizeChannel(c.channel); });
@@ -1324,6 +1420,7 @@ function renderStats(){
   sel.innerHTML = opts;
   sel.value = Array.prototype.some.call(sel.options, function(o){ return o.value === cur; }) ? cur : "all";
   ui.denomFilter = sel.value;
+  updateFilterToggle();
   Array.prototype.forEach.call($("statusSeg").children, function(b){
     var n = b.dataset.status === "all" ? state.cards.length :
       state.cards.filter(function(c){ return c.status === b.dataset.status; }).length;
@@ -1384,11 +1481,14 @@ function renderList(){
       '<div class="actions">' +
       (isAvail
         ? '<button class="btn small accent-soft" data-action="extract-one" data-id="' + c.id + '">提取这张</button>'
-        : '<button class="btn small" data-action="restore" data-id="' + c.id + '">恢复未提取</button>') +
+        : '') +
+      '<button class="btn small" data-action="more" data-id="' + c.id + '" aria-expanded="false">更多</button>' +
+      '<div class="more-actions" hidden>' +
+      (isAvail ? '' : '<button class="btn small" data-action="restore" data-id="' + c.id + '">恢复未提取</button>') +
       '<button class="btn small" data-action="edit-denom" data-id="' + c.id + '">' + (c.denom == null ? "补面额" : "改面额") + '</button>' +
       '<button class="btn small" data-action="edit-channel" data-id="' + c.id + '">' + (normalizeChannel(c.channel) ? "改渠道" : "设渠道") + '</button>' +
       '<button class="btn small danger" data-action="delete" data-id="' + c.id + '">删除</button>' +
-      '</div></div>';
+      '</div></div></div>';
   }).join("");
 }
 
@@ -1512,7 +1612,7 @@ function renderImport(){
   renderChannelChips();
   $("batchDenoms").innerHTML =
     '<button class="chip' + (ui.batchDenomTouched && ui.batchDenom == null ? " on" : "") + '" data-batch-denom="unset">不设置</button>' +
-    PRESETS.map(function(p){
+    batchDenomPresets(state.cards, ui.batchDenomTouched ? ui.batchDenom : null).map(function(p){
       return '<button class="chip' + (ui.batchDenomTouched && ui.batchDenom === p ? " on" : "") + '" data-batch-denom="' + p + '">' + money(p) + '</button>';
     }).join("");
   var r = parseImport();
@@ -2111,6 +2211,8 @@ function renderLockSettings(){
   var enabled = lockEnabled();
   var faceOn = lockFaceEnabled();
   stateEl.textContent = enabled ? "已开启" : "未设置";
+  var lockEntryState = $("lockEntryState");
+  if (lockEntryState) lockEntryState.textContent = enabled ? "已开启" : "未开启";
   $("lockFaceState").textContent = faceOn ? "已开启" :
     (lockFaceSupported === false ? "此设备/打开方式不支持" : "未开启");
   $("lockSetPasswordBtn").textContent = enabled ? "修改密码" : "设置密码";
@@ -2415,8 +2517,30 @@ $("statusSeg").addEventListener("click", function(e){
   var b = e.target.closest("[data-status]"); if (!b) return;
   ui.statusFilter = b.dataset.status; resetListPage(); renderStats(); renderList();
 });
-$("denomFilter").addEventListener("change", function(e){ ui.denomFilter = e.target.value; resetListPage(); renderList(); });
-$("channelFilter").addEventListener("change", function(e){ ui.channelFilter = e.target.value; resetListPage(); renderList(); });
+$("denomFilter").addEventListener("change", function(e){ ui.denomFilter = e.target.value; resetListPage(); updateFilterToggle(); renderList(); });
+$("channelFilter").addEventListener("change", function(e){ ui.channelFilter = e.target.value; resetListPage(); updateFilterToggle(); renderList(); });
+$("filterToggle").addEventListener("click", function(){
+  ui.filterTouched = true;
+  ui.filterExpanded = !ui.filterExpanded;
+  updateFilterToggle();
+});
+$("statsTabSeg").addEventListener("click", function(e){
+  var b = e.target.closest("[data-stats-tab]"); if (!b) return;
+  ui.statsTab = b.dataset.statsTab;
+  applyStatsTab();
+});
+$("auditToggle").addEventListener("click", function(){
+  ui.auditExpanded = !ui.auditExpanded;
+  applyCollapse("auditToggle", "auditPanel", "auditToggleLabel", ui.auditExpanded);
+});
+$("lockToggle").addEventListener("click", function(){
+  ui.lockExpanded = !ui.lockExpanded;
+  applyCollapse("lockToggle", "lockPanel", "lockToggleLabel", ui.lockExpanded);
+});
+$("exportBackupToggle").addEventListener("click", function(){
+  ui.exportBackupExpanded = !ui.exportBackupExpanded;
+  applyCollapse("exportBackupToggle", "exportBackupPanel", "exportBackupToggleLabel", ui.exportBackupExpanded);
+});
 $("groupToggle").addEventListener("click", function(){
   ui.groupExpanded = !ui.groupExpanded;
   saveUiPrefs();
@@ -2440,7 +2564,7 @@ $("deleteExtractedBtn").addEventListener("click", function(){
   if (!result.removed.length){ toast("没有已提取卡可删除"); renderAll(); return; }
   var total = result.removed.reduce(function(sum,c){ return sum + (c.denom || 0); }, 0);
   askConfirm("批量删除已提取卡？",
-    "将把 " + result.removed.length + " 张已提取卡（总面值 " + money(total) + "）移入回收站，保留 30 天，可在「设置 → 回收站」恢复（恢复后仍为已提取）。未提取卡不受影响。",
+    "将把 " + result.removed.length + " 张已提取卡（总面值 " + money(total) + "）移入回收站，保留 30 天，可在「设置 → 查账工具 → 回收站」恢复（恢复后仍为已提取）。未提取卡不受影响。",
     function(){
       var fresh = removeExtractedCards(state.cards);
       if (!fresh.removed.length){ toast("没有已提取卡可删除"); renderAll(); return; }
@@ -2457,6 +2581,17 @@ $("deleteExtractedBtn").addEventListener("click", function(){
 });
 $("cardList").addEventListener("click", function(e){
   var b = e.target.closest("[data-action]"); if (!b) return;
+  if (b.dataset.action === "more"){
+    var item = b.closest(".card-item");
+    var morePanel = item ? item.querySelector(".more-actions") : null;
+    if (morePanel){
+      var willShow = morePanel.hidden;
+      morePanel.hidden = !willShow;
+      b.setAttribute("aria-expanded", willShow ? "true" : "false");
+      b.textContent = willShow ? "收起" : "更多";
+    }
+    return;
+  }
   var card = findCard(b.dataset.id); if (!card) return;
   if (b.dataset.action === "extract-one"){
     if (card.status !== "available"){ toast("这张卡已经提取过了"); return; }
@@ -2502,7 +2637,7 @@ $("cardList").addEventListener("click", function(e){
     askConfirm("删除这张卡？",
       "面额：" + denomLabel(card.denom) + "；卡号尾号：****" + deleteTail + "；状态：" +
       (card.status === "extracted" ? "已提取" : "未提取") +
-      "。将移入回收站，保留 30 天，可在「设置 → 回收站」恢复到删除前的状态。",
+      "。将移入回收站，保留 30 天，可在「设置 → 查账工具 → 回收站」恢复到删除前的状态。",
       function(){
         var fresh = findCard(card.id);
         if (!fresh){ toast("这张卡已不在库存里"); renderAll(); return; }
@@ -3365,7 +3500,7 @@ function openClearAuth(){
   $("clearAuthError").textContent = "";
   $("clearAuthInput").value = "";
   if (!lockEnabled()){
-    $("clearAuthText").textContent = "为防误删，清空前请先在「应用锁」设置密码，设置后清空需要密码或面容验证。当前库存共 " +
+    $("clearAuthText").textContent = "为防误删，清空前请先在「设置 → 应用锁」展开设置密码，设置后清空需要密码或面容验证。当前库存共 " +
       state.cards.length + " 张（未提取 " + available + " / 已提取 " + extracted + "），本次不会清空。";
     $("clearAuthForm").hidden = true;
     $("clearNoPassword").hidden = false;
@@ -3531,7 +3666,7 @@ $("installBtn").addEventListener("click", function(){
 });
 
 /* Service Worker：离线缓存应用外壳，不碰库存数据；联网时自动更新到新版 */
-var APP_VERSION = "v16";
+var APP_VERSION = "v17";
 var swRegistration = null;
 var swHadController = ("serviceWorker" in navigator) && !!navigator.serviceWorker.controller;
 var swReloading = false;
