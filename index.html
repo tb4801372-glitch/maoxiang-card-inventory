@@ -66,7 +66,12 @@ main{width:100%;max-width:760px;margin:0 auto;overflow-x:hidden;padding:calc(env
 .collapse-panel[hidden]{display:none}
 .batch-delete{width:100%;margin:0 0 14px;background:rgba(217,45,32,.10)}
 .batch-delete:disabled{opacity:.42;cursor:not-allowed}
-.export-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+.export-actions{margin-top:12px}
+.more-formats-toggle{width:100%;margin-top:10px;display:flex;justify-content:space-between;align-items:center;background:transparent;color:var(--muted);min-height:44px;padding:8px 4px}
+.more-formats-toggle[aria-expanded="false"] .chevron{transform:rotate(-90deg)}
+.more-formats-panel{margin-top:2px}
+.more-formats-panel[hidden]{display:none}
+.more-formats-panel .btn{width:100%}
 .export-actions .btn{width:100%}
 .group-row,.setting-row{display:flex;justify-content:space-between;align-items:center;gap:14px;padding:13px 0;border-bottom:1px solid var(--line)}
 .group-row:last-child,.setting-row:last-child{border-bottom:0}
@@ -80,14 +85,15 @@ main{width:100%;max-width:760px;margin:0 auto;overflow-x:hidden;padding:calc(env
 .filter-row{display:flex;gap:10px;align-items:center;margin-bottom:12px}
 .filter-row label{color:var(--muted);font-size:.94rem;white-space:nowrap}
 select{flex:1;min-width:0;background:var(--surface);border:1px solid var(--line);border-radius:13px;padding:12px;min-height:48px}
-.card-item{padding:16px}
-.card-top{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:10px}
+.card-item{padding:12px 14px;margin-bottom:10px}
+.card-top{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:5px}
 .denom-badge{background:var(--accent-soft);color:var(--accent);font-weight:800;border-radius:999px;padding:4px 11px;font-size:.92rem}
 .status{font-weight:750;font-size:.94rem}.status.available{color:var(--green)}.status.extracted{color:var(--accent)}
-.kv{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:7px 0}
+.kv{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:3px 0}
+.card-meta{color:var(--muted);font-size:.84rem;line-height:1.45;margin-top:4px;overflow-wrap:anywhere}
 .kv .k{color:var(--muted);white-space:nowrap}.kv .v{font-weight:700;min-width:0;overflow-wrap:anywhere;word-break:break-all;text-align:right;font-variant-numeric:tabular-nums}
 .kv.time .v{font-weight:600;color:var(--muted);font-size:.94rem}
-.actions{display:flex;flex-wrap:wrap;gap:9px;margin-top:13px}
+.actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
 .btn{border:0;border-radius:14px;padding:12px 16px;min-height:48px;font-weight:750;background:var(--surface2);color:var(--text)}
 .btn.primary{background:var(--accent);color:#fff;width:100%;font-size:1.08rem;min-height:56px;border-radius:16px}
 .btn.primary:disabled{opacity:.42;cursor:not-allowed}
@@ -193,6 +199,12 @@ textarea:focus,.search:focus,select:focus,input:focus{outline:2px solid var(--ac
 #confirmOverlay{z-index:65}
 .recycle-stats{margin-bottom:14px}
 .undo-extract{width:100%;margin-top:14px}
+#undoExtractBtn{display:block;width:auto;margin:10px auto 0;background:transparent;color:var(--muted);text-decoration:underline;text-underline-offset:3px;min-height:44px;padding:8px 14px;font-size:.94rem}
+.import-more-toggle{width:100%;margin-top:14px;display:flex;justify-content:space-between;align-items:center;gap:12px;text-align:left}
+.import-more-toggle .collapse-meta{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:.88rem;white-space:nowrap}
+.import-more-toggle[aria-expanded="false"] .chevron{transform:rotate(-90deg)}
+.import-more-panel{padding-top:2px}
+.import-more-panel[hidden]{display:none}
 .undo-extract[hidden],.load-more[hidden],#listSentinel[hidden]{display:none}
 .load-more{width:100%;margin:2px 0 14px}
 #listSentinel{height:1px}
@@ -329,17 +341,20 @@ body.locked>*:not(#lockScreen){pointer-events:none!important}
           <div class="ocr-file-list" id="ocrFileList" hidden></div>
         </div>
       </div>
-      <p class="hint">图片只在本机识别，不会上传到服务器。首次使用需要联网下载识别引擎（约几 MB），之后浏览器会缓存。从相册可一次多选（最多 20 张），会一张一张排队识别。识别结果会填到下面输入框，不会自动导入，请核对每一位数字后再点导入。识别完成后结果会自动折叠，只显示一行摘要；点「展开详情」可查看每张图结果，点「清除」可关掉结果面板（不影响输入框内容），导入成功后也会自动清除。</p>
+      <p class="hint">图片只在本机识别、不上传；可多选（最多 20 张），结果填入下方输入框，请核对每一位数字后再导入。</p>
       <div class="field-label">批量粘贴卡号卡密</div>
       <textarea id="importText" placeholder="可按面额分段粘贴，例如：&#10;面值100&#10;1111111111111111 111111&#10;2222222222222222 222222&#10;面值200&#10;3333333333333333 333333"></textarea>
-      <p class="hint">可直接粘贴带面额标题的分段文本，如「面值100」下面跟卡号卡密、「面值200」下面再跟卡号卡密，系统会自动识别每段面额。也支持面额100、100面值、¥100、100元等标题。卡号和卡密可用空格、Tab、逗号、中文逗号或分号分隔；第三列面额优先于标题面额，整批面额只在没有标题和第三列时使用。</p>
+      <p class="hint">支持「面值100」等分段标题；第三列面额优先于标题，整批面额只作兜底。</p>
+      <button class="btn import-more-toggle" id="importMoreToggle" type="button" aria-expanded="false" aria-controls="importMorePanel"><span id="importMoreSummary">更多选项（整批面额 / 渠道）</span><span class="collapse-meta"><span id="importMoreToggleLabel">展开</span><span class="chevron" aria-hidden="true">⌄</span></span></button>
+      <div class="import-more-panel" id="importMorePanel" hidden>
       <div class="field-label">整批面额</div>
       <div class="quick" id="batchDenoms" style="justify-content:flex-start;margin-top:0"></div>
       <input class="text-input" id="customDenom" type="number" inputmode="decimal" min="0" step="any" placeholder="自定义整批面额（元），不填则用上面选择" style="margin-top:12px">
       <div class="field-label">进货渠道（可选）</div>
       <div class="quick" id="channelChips" style="justify-content:flex-start;margin-top:0"></div>
       <input class="text-input" id="channelInput" type="text" maxlength="20" autocomplete="off" placeholder="自定义渠道，如张三 / 闲鱼 / 某供应商，不填则不设置" style="margin-top:12px">
-      <p class="hint">填了渠道，本批导入的卡都会标记这个渠道，之后可按渠道筛选和统计。点上面用过的渠道可快速选择，点「不设置」清空。</p>
+      <p class="hint">填了渠道，本批卡都会标记该渠道；点用过的渠道可快速选择。</p>
+      </div>
       <div id="importPreview"></div>
     </div>
     <button class="btn primary" id="importBtn">导入到库存</button>
@@ -374,6 +389,12 @@ body.locked>*:not(#lockScreen){pointer-events:none!important}
     <div class="card">
       <p class="hint" style="margin-top:0">按面额生成未提取、已提取、回收站和合计快照，填入实盘未提取张数后自动算差异，可保存盘点记录或导出盘点表。</p>
       <button class="btn accent-soft recycle-entry" id="openStocktakeBtn" type="button">开始盘点对账</button>
+    </div>
+
+    <div class="sub-title"><h3>危险操作</h3></div>
+    <div class="card danger-zone">
+      <button class="btn danger" id="clearBtn">清空全部库存</button>
+      <p class="hint">需先通过应用锁密码或面容验证；不进入回收站，也不影响回收站。</p>
     </div>
 
     </div>
@@ -416,15 +437,18 @@ body.locked>*:not(#lockScreen){pointer-events:none!important}
     <div class="collapse-panel" id="exportBackupPanel" hidden>
     <div class="sub-title"><h3>导出表格 / 文本</h3></div>
     <div class="card">
-      <p class="hint" style="margin-top:0">选择导出范围后，可导出 Excel（.xlsx）或 TXT。导出文件包含明文卡号和卡密，请妥善保存，不要发到公开渠道。</p>
+      <p class="hint" style="margin-top:0">选择范围后导出 Excel；TXT 在「更多格式」里。文件含明文卡密，请妥善保存。</p>
       <div class="segmented" id="exportScopeSeg" aria-label="导出范围">
         <button type="button" data-export-scope="all" class="on">全部</button>
         <button type="button" data-export-scope="available">未提取</button>
         <button type="button" data-export-scope="extracted">已提取</button>
       </div>
       <div class="export-actions">
-        <button class="btn accent-soft" id="exportExcelBtn" type="button">导出 Excel</button>
-        <button class="btn" id="exportTxtBtn" type="button">导出 TXT</button>
+        <button class="btn accent-soft" id="exportExcelBtn" type="button" style="width:100%">导出 Excel</button>
+        <button class="btn more-formats-toggle" id="exportMoreFormatsToggle" type="button" aria-expanded="false" aria-controls="exportMoreFormatsPanel"><span>更多格式</span><span class="chevron" aria-hidden="true">⌄</span></button>
+        <div class="more-formats-panel" id="exportMoreFormatsPanel" hidden>
+          <button class="btn" id="exportTxtBtn" type="button">导出 TXT</button>
+        </div>
       </div>
       <p class="hint">Excel 中卡号、卡密按文本保存，保留开头 0；列为卡号、卡密、面额、状态、渠道、导入时间、提取时间。导出只含库存，不含回收站。</p>
     </div>
@@ -468,10 +492,6 @@ body.locked>*:not(#lockScreen){pointer-events:none!important}
       <div class="actions"><button class="btn accent-soft" id="installBtn" hidden>安装到桌面</button></div>
     </div>
 
-    <div class="section-title"><h2>危险操作</h2></div>
-    <div class="card danger-zone">
-      <button class="btn danger" id="clearBtn">清空全部库存</button>
-    </div>
     <p class="hint" style="text-align:center">猫享卡库存 · 离线版 · 数据只存在本机</p>
   </section>
 </main>
@@ -589,8 +609,11 @@ body.locked>*:not(#lockScreen){pointer-events:none!important}
     <div class="stocktake-actions">
       <button class="btn" id="refreshStocktakeBtn" type="button">重新生成</button>
       <button class="btn accent-soft" id="saveStocktakeBtn" type="button">保存盘点记录</button>
+    </div>
+    <button class="btn accent-soft" id="exportStocktakeExcelBtn" type="button" style="width:100%">导出盘点 Excel</button>
+    <button class="btn more-formats-toggle" id="stocktakeMoreFormatsToggle" type="button" aria-expanded="false" aria-controls="stocktakeMoreFormatsPanel"><span>更多格式</span><span class="chevron" aria-hidden="true">⌄</span></button>
+    <div class="more-formats-panel" id="stocktakeMoreFormatsPanel" hidden>
       <button class="btn" id="exportStocktakeTxtBtn" type="button">导出盘点 TXT</button>
-      <button class="btn" id="exportStocktakeExcelBtn" type="button">导出盘点 Excel</button>
     </div>
     <button class="btn" data-close="stocktakeOverlay" type="button" style="width:100%">关闭</button>
   </div>
@@ -688,7 +711,8 @@ var ui = {
   qty: 1, extractDenom: "all", batchDenom: null, batchDenomTouched: false,
   editCardId: null, editDenom: null, editChannelCardId: null, lastExtracted: [], pendingBackup: null, confirmAction: null,
   groupExpanded: false, statsTab: "denom", filterExpanded: false, filterTouched: false,
-  auditExpanded: false, lockExpanded: false, exportBackupExpanded: false, exportScope: "all", listLimit: LIST_PAGE_SIZE, recycleLimit: LIST_PAGE_SIZE,
+  auditExpanded: false, lockExpanded: false, exportBackupExpanded: false, importMoreExpanded: false,
+  exportMoreFormatsExpanded: false, stocktakeMoreFormatsExpanded: false, exportScope: "all", listLimit: LIST_PAGE_SIZE, recycleLimit: LIST_PAGE_SIZE,
   logFilter: "all", logLimit: LIST_PAGE_SIZE, stocktake: null, stocktakeActual: {}
 };
 function loadUiPrefs(){
@@ -758,6 +782,34 @@ function batchDenomPresets(cards, selected){
   return out.sort(function(a,b){ return a - b; });
 }
 
+function importMoreSummaryText(batchDenom, channel){
+  var parts = [];
+  if (batchDenom != null && !isNaN(batchDenom)) parts.push(money(batchDenom));
+  else if (batchDenom != null && isNaN(batchDenom)) parts.push("整批面额格式不对");
+  var name = normalizeChannel(channel);
+  if (name) parts.push(name);
+  return parts.length ? "更多选项：" + parts.join(" · ") : "更多选项（整批面额 / 渠道）";
+}
+function extractDenomOptions(cards){
+  var map = {};
+  (cards || []).forEach(function(c){
+    if (!c || c.status !== "available") return;
+    var k = denomKey(c.denom);
+    if (!map[k]) map[k] = { key: k, denom: c.denom == null ? null : Number(c.denom), count: 0 };
+    map[k].count++;
+  });
+  return Object.keys(map).map(function(k){ return map[k]; }).sort(function(a,b){
+    if (a.denom == null) return 1; if (b.denom == null) return -1; return a.denom - b.denom;
+  });
+}
+function cardMetaText(card){
+  var parts = [];
+  var channel = normalizeChannel(card && card.channel);
+  if (channel) parts.push(channel);
+  if (card && card.createdAt) parts.push("导入 " + formatCardExtractedAt(card.createdAt));
+  if (card && card.status === "extracted") parts.push("提取 " + formatCardExtractedAt(card.extractedAt));
+  return parts.join(" · ");
+}
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s).replace(/[&<>"']/g, function(c){
   return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); }
@@ -1057,9 +1109,8 @@ function renderRecycle(){
       '<span class="status ' + c.status + '">删除前' + (isAvail ? "未提取" : "已提取") + '</span></div>' +
       '<div class="kv"><span class="k">卡号</span><span class="v">' + esc(c.number) + '</span></div>' +
       '<div class="kv"><span class="k">卡密</span><span class="v">••••••</span></div>' +
-      (normalizeChannel(c.channel) ? '<div class="kv"><span class="k">渠道</span><span class="v">' + esc(normalizeChannel(c.channel)) + '</span></div>' : '') +
-      (isAvail ? '' : '<div class="kv time"><span class="k">提取时间</span><span class="v">' + formatCardExtractedAt(c.extractedAt) + '</span></div>') +
-      '<div class="kv time"><span class="k">删除时间</span><span class="v">' + formatCardExtractedAt(c.deletedAt) + '</span></div>' +
+      (cardMetaText(c) ? '<div class="card-meta">' + esc(cardMetaText(c)) + '</div>' : '') +
+      '<div class="card-meta">删除 ' + esc(formatCardExtractedAt(c.deletedAt)) + '</div>' +
       '<div class="actions">' +
       '<button class="btn small accent-soft" data-recycle-action="restore" data-id="' + c.id + '">恢复</button>' +
       '<button class="btn small danger" data-recycle-action="purge" data-id="' + c.id + '">彻底删除</button>' +
@@ -1452,7 +1503,9 @@ function filteredCards(){
 function renderList(){
   var list = filteredCards();
   var shown = paginateList(list, ui.listLimit);
-  $("listCount").textContent = "显示 " + shown.length + " / 共 " + list.length + " 张";
+  var listFiltered = !!(ui.search.trim() || ui.denomFilter !== "all" || ui.channelFilter !== "all");
+  $("listCount").textContent = (shown.length < list.length || listFiltered)
+    ? "显示 " + shown.length + " / 共 " + list.length + " 张" : "";
   var loadMoreBtn = $("loadMoreBtn"), sentinel = $("listSentinel");
   var hasMore = shown.length < list.length;
   loadMoreBtn.hidden = !hasMore;
@@ -1476,8 +1529,7 @@ function renderList(){
       '<span class="status ' + c.status + '">' + (isAvail ? "未提取" : "已提取") + '</span></div>' +
       '<div class="kv"><span class="k">卡号</span><span class="v">' + esc(c.number) + '</span></div>' +
       '<div class="kv"><span class="k">卡密</span><span class="v">' + (isAvail ? "••••••" : esc(c.password)) + '</span></div>' +
-      (normalizeChannel(c.channel) ? '<div class="kv"><span class="k">渠道</span><span class="v">' + esc(normalizeChannel(c.channel)) + '</span></div>' : '') +
-      (isAvail ? '' : '<div class="kv time"><span class="k">提取时间</span><span class="v">' + formatCardExtractedAt(c.extractedAt) + '</span></div>') +
+      (cardMetaText(c) ? '<div class="card-meta">' + esc(cardMetaText(c)) + '</div>' : '') +
       '<div class="actions">' +
       (isAvail
         ? '<button class="btn small accent-soft" data-action="extract-one" data-id="' + c.id + '">提取这张</button>'
@@ -1503,15 +1555,14 @@ function renderExtract(){
     return '<button class="chip' + (ui.qty === n ? " on" : "") + '" data-qty="' + n + '">' + n + ' 张</button>';
   }).join("");
   var avail = availableCards();
+  var options = extractDenomOptions(state.cards);
   var byKey = {};
-  avail.forEach(function(c){ var k = denomKey(c.denom); byKey[k] = (byKey[k] || 0) + 1; });
-  var gs = groups().filter(function(g){ return byKey[denomKey(g.denom)]; });
+  options.forEach(function(o){ byKey[o.key] = o.count; });
   if (ui.extractDenom !== "all" && !byKey[ui.extractDenom]) ui.extractDenom = "all";
   var html = '<button class="chip' + (ui.extractDenom === "all" ? " on" : "") + '" data-extract-denom="all">全部面额（剩 ' + avail.length + '）</button>';
-  html += gs.map(function(g){
-    var k = denomKey(g.denom);
-    return '<button class="chip' + (ui.extractDenom === k ? " on" : "") + '" data-extract-denom="' + k + '">' +
-      esc(denomLabel(g.denom)) + '（剩 ' + byKey[k] + '）</button>';
+  html += options.map(function(o){
+    return '<button class="chip' + (ui.extractDenom === o.key ? " on" : "") + '" data-extract-denom="' + o.key + '">' +
+      esc(denomLabel(o.denom)) + '（剩 ' + o.count + '）</button>';
   }).join("");
   $("extractDenoms").innerHTML = html;
   var pool = extractPool();
@@ -1609,6 +1660,9 @@ function renderChannelChips(){
     }).join("");
 }
 function renderImport(){
+  var importMoreSummary = $("importMoreSummary");
+  if (importMoreSummary) importMoreSummary.textContent =
+    importMoreSummaryText(batchDenomValue(), $("channelInput").value);
   renderChannelChips();
   $("batchDenoms").innerHTML =
     '<button class="chip' + (ui.batchDenomTouched && ui.batchDenom == null ? " on" : "") + '" data-batch-denom="unset">不设置</button>' +
@@ -2540,6 +2594,18 @@ $("lockToggle").addEventListener("click", function(){
 $("exportBackupToggle").addEventListener("click", function(){
   ui.exportBackupExpanded = !ui.exportBackupExpanded;
   applyCollapse("exportBackupToggle", "exportBackupPanel", "exportBackupToggleLabel", ui.exportBackupExpanded);
+});
+$("importMoreToggle").addEventListener("click", function(){
+  ui.importMoreExpanded = !ui.importMoreExpanded;
+  applyCollapse("importMoreToggle", "importMorePanel", "importMoreToggleLabel", ui.importMoreExpanded);
+});
+$("exportMoreFormatsToggle").addEventListener("click", function(){
+  ui.exportMoreFormatsExpanded = !ui.exportMoreFormatsExpanded;
+  applyCollapse("exportMoreFormatsToggle", "exportMoreFormatsPanel", null, ui.exportMoreFormatsExpanded);
+});
+$("stocktakeMoreFormatsToggle").addEventListener("click", function(){
+  ui.stocktakeMoreFormatsExpanded = !ui.stocktakeMoreFormatsExpanded;
+  applyCollapse("stocktakeMoreFormatsToggle", "stocktakeMoreFormatsPanel", null, ui.stocktakeMoreFormatsExpanded);
 });
 $("groupToggle").addEventListener("click", function(){
   ui.groupExpanded = !ui.groupExpanded;
@@ -3666,7 +3732,7 @@ $("installBtn").addEventListener("click", function(){
 });
 
 /* Service Worker：离线缓存应用外壳，不碰库存数据；联网时自动更新到新版 */
-var APP_VERSION = "v17";
+var APP_VERSION = "v18";
 var swRegistration = null;
 var swHadController = ("serviceWorker" in navigator) && !!navigator.serviceWorker.controller;
 var swReloading = false;
