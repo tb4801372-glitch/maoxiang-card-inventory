@@ -86,6 +86,7 @@ select{flex:1;min-width:0;background:var(--surface);border:1px solid var(--line)
 .status{font-weight:750;font-size:.94rem}.status.available{color:var(--green)}.status.extracted{color:var(--accent)}
 .kv{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:7px 0}
 .kv .k{color:var(--muted);white-space:nowrap}.kv .v{font-weight:700;min-width:0;overflow-wrap:anywhere;word-break:break-all;text-align:right;font-variant-numeric:tabular-nums}
+.kv.time .v{font-weight:600;color:var(--muted);font-size:.94rem}
 .actions{display:flex;flex-wrap:wrap;gap:9px;margin-top:13px}
 .btn{border:0;border-radius:14px;padding:12px 16px;min-height:48px;font-weight:750;background:var(--surface2);color:var(--text)}
 .btn.primary{background:var(--accent);color:#fff;width:100%;font-size:1.08rem;min-height:56px;border-radius:16px}
@@ -499,6 +500,14 @@ function money(v){
 }
 function denomLabel(d){ return d == null ? "未设面额" : money(d); }
 function denomKey(d){ return d == null ? "unset" : String(d); }
+function formatCardExtractedAt(value){
+  if (!value) return "—";
+  var d = new Date(value);
+  if (isNaN(d.getTime())) return "—";
+  function pad(n){ return String(n).padStart(2, "0"); }
+  return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()) + " " +
+    pad(d.getHours()) + ":" + pad(d.getMinutes()) + ":" + pad(d.getSeconds());
+}
 function toast(msg){
   var t = $("toast"); t.textContent = msg; t.classList.add("show");
   clearTimeout(toast._timer); toast._timer = setTimeout(function(){ t.classList.remove("show"); }, 2200);
@@ -631,6 +640,7 @@ function renderList(){
       '<span class="status ' + c.status + '">' + (isAvail ? "未提取" : "已提取") + '</span></div>' +
       '<div class="kv"><span class="k">卡号</span><span class="v">' + esc(c.number) + '</span></div>' +
       '<div class="kv"><span class="k">卡密</span><span class="v">' + (isAvail ? "••••••" : esc(c.password)) + '</span></div>' +
+      (isAvail ? '' : '<div class="kv time"><span class="k">提取时间</span><span class="v">' + formatCardExtractedAt(c.extractedAt) + '</span></div>') +
       '<div class="actions">' +
       (isAvail
         ? '<button class="btn small accent-soft" data-action="extract-one" data-id="' + c.id + '">提取这张</button>'
@@ -1026,7 +1036,8 @@ function showResult(cards){
       '<div class="kv"><span class="k">卡密：</span><span class="v">' + esc(c.password) + '</span>' +
       '<button class="copy-btn" data-copy="' + esc(c.password) + '">复制</button></div>' +
       '<div class="kv"><span class="k">面额：</span><span class="v">' + esc(denomLabel(c.denom)) + '</span></div>' +
-      '<div class="kv"><span class="k">状态：</span><span class="status extracted">已提取</span></div></div>';
+      '<div class="kv"><span class="k">状态：</span><span class="status extracted">已提取</span></div>' +
+      '<div class="kv time"><span class="k">提取时间：</span><span class="v">' + formatCardExtractedAt(c.extractedAt) + '</span></div></div>';
   }).join("");
   $("resultTotal").textContent = money(cards.reduce(function(s,c){ return s + (c.denom || 0); }, 0));
   renderUndoButtons();
@@ -2053,7 +2064,7 @@ $("installBtn").addEventListener("click", function(){
 });
 
 /* Service Worker：离线缓存应用外壳，不碰库存数据；联网时自动更新到新版 */
-var APP_VERSION = "v9";
+var APP_VERSION = "v10";
 var swRegistration = null;
 var swHadController = ("serviceWorker" in navigator) && !!navigator.serviceWorker.controller;
 var swReloading = false;
