@@ -238,6 +238,11 @@ body.locked>*:not(#lockScreen){pointer-events:none!important}
     </div>
     <div class="collapse-panel" id="groupPanel"><div class="card" id="groupList"></div></div>
 
+    <div id="channelStatsWrap" hidden>
+      <div class="section-title"><h2>按渠道统计</h2><span id="channelStatsSummary"></span></div>
+      <div class="card" id="channelGroupList"></div>
+    </div>
+
     <div class="section-title"><h2>库存明细</h2><span id="listCount"></span></div>
     <input class="search" id="searchInput" type="search" placeholder="搜索卡号或卡密" autocomplete="off">
     <div class="segmented" id="statusSeg">
@@ -248,6 +253,10 @@ body.locked>*:not(#lockScreen){pointer-events:none!important}
     <div class="filter-row">
       <label for="denomFilter">面额</label>
       <select id="denomFilter"></select>
+    </div>
+    <div class="filter-row">
+      <label for="channelFilter">渠道</label>
+      <select id="channelFilter"></select>
     </div>
     <button class="btn danger batch-delete" id="deleteExtractedBtn" type="button" disabled hidden>批量删除已提取（0 张）</button>
     <div id="cardList"></div>
@@ -300,6 +309,10 @@ body.locked>*:not(#lockScreen){pointer-events:none!important}
       <div class="field-label">整批面额</div>
       <div class="quick" id="batchDenoms" style="justify-content:flex-start;margin-top:0"></div>
       <input class="text-input" id="customDenom" type="number" inputmode="decimal" min="0" step="any" placeholder="自定义整批面额（元），不填则用上面选择" style="margin-top:12px">
+      <div class="field-label">进货渠道（可选）</div>
+      <div class="quick" id="channelChips" style="justify-content:flex-start;margin-top:0"></div>
+      <input class="text-input" id="channelInput" type="text" maxlength="20" autocomplete="off" placeholder="自定义渠道，如张三 / 闲鱼 / 某供应商，不填则不设置" style="margin-top:12px">
+      <p class="hint">填了渠道，本批导入的卡都会标记这个渠道，之后可按渠道筛选和统计。点上面用过的渠道可快速选择，点「不设置」清空。</p>
       <div id="importPreview"></div>
     </div>
     <button class="btn primary" id="importBtn">导入到库存</button>
@@ -362,7 +375,7 @@ body.locked>*:not(#lockScreen){pointer-events:none!important}
         <button class="btn accent-soft" id="exportExcelBtn" type="button">导出 Excel</button>
         <button class="btn" id="exportTxtBtn" type="button">导出 TXT</button>
       </div>
-      <p class="hint">Excel 中卡号、卡密按文本保存，保留开头 0；列为卡号、卡密、面额、状态、导入时间、提取时间。导出只含库存，不含回收站。</p>
+      <p class="hint">Excel 中卡号、卡密按文本保存，保留开头 0；列为卡号、卡密、面额、状态、渠道、导入时间、提取时间。导出只含库存，不含回收站。</p>
     </div>
 
     <div class="section-title"><h2>备份</h2></div>
@@ -445,6 +458,17 @@ body.locked>*:not(#lockScreen){pointer-events:none!important}
     <div class="quick" id="editDenoms" style="justify-content:flex-start;margin-top:0"></div>
     <input class="text-input" id="editCustomDenom" type="number" inputmode="decimal" min="0" step="any" placeholder="自定义面额（元）" style="margin:12px 0">
     <button class="btn primary" id="saveDenomBtn">保存</button>
+  </div>
+</div>
+
+<!-- 修改渠道 -->
+<div class="overlay" id="channelOverlay" role="dialog" aria-modal="true">
+  <div class="sheet">
+    <div class="handle"></div>
+    <div class="sheet-head"><h2>设置渠道</h2><button class="close" data-close="channelOverlay" aria-label="关闭">×</button></div>
+    <div class="quick" id="editChannelChips" style="justify-content:flex-start;margin-top:0"></div>
+    <input class="text-input" id="editChannelInput" type="text" maxlength="20" autocomplete="off" placeholder="自定义渠道，不填则不设置" style="margin:12px 0">
+    <button class="btn primary" id="saveChannelBtn">保存</button>
   </div>
 </div>
 
@@ -596,6 +620,7 @@ var LOCK_STORAGE_KEY = "maoxiang_lock_v1";
 var LAST_EXTRACT_STORAGE_KEY = "maoxiang_last_extract_v1";
 var RECYCLE_STORAGE_KEY = "maoxiang_recycle_v1";
 var LOG_STORAGE_KEY = "maoxiang_log_v1";
+var CHANNEL_STORAGE_KEY = "maoxiang_channels_v1";
 var LOG_LIMIT = 1000;
 var RECYCLE_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
 var LIST_PAGE_SIZE = 50;
@@ -604,10 +629,11 @@ var PRESETS = [30, 50, 100, 200, 300, 500];
 var state = { cards: [], nextSeq: 1 };
 var recycle = [];
 var opLog = [];
+var channelHistory = [];
 var ui = {
-  tab: "inventory", statusFilter: "available", denomFilter: "all", search: "",
+  tab: "inventory", statusFilter: "available", denomFilter: "all", channelFilter: "all", search: "",
   qty: 1, extractDenom: "all", batchDenom: null, batchDenomTouched: false,
-  editCardId: null, editDenom: null, lastExtracted: [], pendingBackup: null, confirmAction: null,
+  editCardId: null, editDenom: null, editChannelCardId: null, lastExtracted: [], pendingBackup: null, confirmAction: null,
   groupExpanded: true, exportScope: "all", listLimit: LIST_PAGE_SIZE, recycleLimit: LIST_PAGE_SIZE,
   logFilter: "all", logLimit: LIST_PAGE_SIZE, stocktake: null, stocktakeActual: {}
 };
@@ -643,6 +669,67 @@ function money(v){
 }
 function denomLabel(d){ return d == null ? "未设面额" : money(d); }
 function denomKey(d){ return d == null ? "unset" : String(d); }
+function normalizeChannel(value){
+  if (value == null) return null;
+  var s = String(value).replace(/[\r\n\t]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 20).trim();
+  return s ? s : null;
+}
+function channelLabel(channel){ return normalizeChannel(channel) || "未设置渠道"; }
+function channelFilterValue(channel){
+  var name = normalizeChannel(channel);
+  return name ? "ch:" + encodeURIComponent(name) : "__unset__";
+}
+function loadChannels(){
+  try{
+    var raw = localStorage.getItem(CHANNEL_STORAGE_KEY);
+    var data = raw ? JSON.parse(raw) : [];
+    var items = Array.isArray(data) ? data : (data && data.channels);
+    channelHistory = [];
+    (Array.isArray(items) ? items : []).forEach(function(name){
+      var n = normalizeChannel(name);
+      if (n && channelHistory.indexOf(n) < 0) channelHistory.push(n);
+    });
+  }catch(e){ channelHistory = []; }
+}
+function saveChannels(){
+  try{ localStorage.setItem(CHANNEL_STORAGE_KEY, JSON.stringify({ version: 1, channels: channelHistory.slice(0, 50) })); }catch(e){}
+}
+function rememberChannel(name){
+  var n = normalizeChannel(name);
+  if (!n) return;
+  channelHistory = [n].concat(channelHistory.filter(function(x){ return x !== n; })).slice(0, 50);
+  saveChannels();
+}
+function knownChannels(){
+  var seen = {}, out = [];
+  channelHistory.concat(state.cards.map(function(c){ return c.channel; }))
+    .concat(recycle.map(function(c){ return c.channel; }))
+    .forEach(function(name){
+      var n = normalizeChannel(name);
+      if (n && !seen[n]){ seen[n] = true; out.push(n); }
+    });
+  return out;
+}
+function channelStats(cards){
+  var map = {};
+  (cards || []).forEach(function(c){
+    var name = normalizeChannel(c.channel);
+    var k = name || "__unset__";
+    if (!map[k]) map[k] = { channel: name, available: 0, availableMoney: 0, extracted: 0, extractedMoney: 0, count: 0, total: 0 };
+    var g = map[k], v = Number(c.denom) || 0;
+    g.count++; g.total += v;
+    if (c.status === "extracted"){ g.extracted++; g.extractedMoney += v; }
+    else { g.available++; g.availableMoney += v; }
+  });
+  return Object.keys(map).map(function(k){ return map[k]; }).sort(function(a,b){
+    if (!a.channel) return 1; if (!b.channel) return -1;
+    return b.count - a.count || a.channel.localeCompare(b.channel);
+  });
+}
+function filterCardsByChannel(cards, filter){
+  if (!filter || filter === "all") return (cards || []).slice();
+  return (cards || []).filter(function(c){ return channelFilterValue(c.channel) === filter; });
+}
 function formatCardExtractedAt(value){
   if (!value) return "—";
   var d = new Date(value);
@@ -661,7 +748,8 @@ function load(){
     if (!raw) return;
     var data = JSON.parse(raw);
     if (data && Array.isArray(data.cards)){
-      state.cards = data.cards.filter(function(c){ return c && c.number && c.password; });
+      state.cards = data.cards.filter(function(c){ return c && c.number && c.password; })
+        .map(function(c){ c.channel = normalizeChannel(c.channel); return c; });
       state.nextSeq = Number(data.nextSeq) || (state.cards.length + 1);
     }
   }catch(e){ /* 损坏数据时从空库存开始，不阻塞使用 */ }
@@ -681,6 +769,7 @@ function sortedCards(){ return state.cards.slice().sort(function(a,b){ return a.
 function toRecycleItem(card, deletedAtIso){
   return {
     id: card.id, number: card.number, password: card.password, denom: card.denom,
+    channel: normalizeChannel(card.channel),
     status: card.status === "extracted" ? "extracted" : "available",
     seq: card.seq, createdAt: card.createdAt || null, extractedAt: card.extractedAt || null,
     deletedAt: deletedAtIso
@@ -743,6 +832,7 @@ function restoreRecycleItems(recycleItems, inventory, ids, nextSeq, makeId){
     existingIds[id] = true;
     restored.push({
       id: id, number: item.number, password: item.password, denom: item.denom,
+      channel: normalizeChannel(item.channel),
       status: item.status === "extracted" ? "extracted" : "available",
       seq: seq++, createdAt: item.createdAt || null, extractedAt: item.extractedAt || null
     });
@@ -759,6 +849,7 @@ function normalizeRecycleItem(c){
   return {
     id: c.id || uid(), number: String(c.number), password: String(c.password),
     denom: (d != null && isFinite(d) && d > 0) ? d : null,
+    channel: normalizeChannel(c.channel),
     status: c.status === "extracted" ? "extracted" : "available",
     seq: Number(c.seq) || 0, createdAt: c.createdAt || null,
     extractedAt: c.extractedAt || null, deletedAt: c.deletedAt || new Date().toISOString()
@@ -862,6 +953,7 @@ function renderRecycle(){
       '<span class="status ' + c.status + '">删除前' + (isAvail ? "未提取" : "已提取") + '</span></div>' +
       '<div class="kv"><span class="k">卡号</span><span class="v">' + esc(c.number) + '</span></div>' +
       '<div class="kv"><span class="k">卡密</span><span class="v">••••••</span></div>' +
+      (normalizeChannel(c.channel) ? '<div class="kv"><span class="k">渠道</span><span class="v">' + esc(normalizeChannel(c.channel)) + '</span></div>' : '') +
       (isAvail ? '' : '<div class="kv time"><span class="k">提取时间</span><span class="v">' + formatCardExtractedAt(c.extractedAt) + '</span></div>') +
       '<div class="kv time"><span class="k">删除时间</span><span class="v">' + formatCardExtractedAt(c.deletedAt) + '</span></div>' +
       '<div class="actions">' +
@@ -1194,6 +1286,28 @@ function renderStats(){
     '<div class="setting-row"><span>全部库存总面值</span><b>' + money(allMoney) + '</b></div>' +
     '<div class="setting-row"><span>回收站</span><b>' + recycle.length + ' 张 · ' +
     money(recycle.reduce(function(sum,c){ return sum + (c.denom || 0); }, 0)) + '</b></div>';
+  // 按渠道统计（有渠道时显示）
+  var channelGroups = channelStats(state.cards);
+  var hasChannel = channelGroups.some(function(g){ return !!g.channel; });
+  $("channelStatsWrap").hidden = !hasChannel;
+  if (hasChannel){
+    $("channelStatsSummary").textContent = channelGroups.filter(function(g){ return g.channel; }).length + " 个渠道";
+    $("channelGroupList").innerHTML = channelGroups.map(function(g){
+      return '<div class="group-row"><div><div class="group-name">' + esc(channelLabel(g.channel)) + '</div>' +
+        '<div class="group-sub">未提取 ' + g.available + ' 张 · 已提取 ' + g.extracted + ' 张 · 共 ' + g.count + ' 张</div></div>' +
+        '<div class="group-money">' + money(g.availableMoney) + '<div class="group-sub">全部 ' + money(g.total) + '</div></div></div>';
+    }).join("");
+  }
+  // 渠道筛选下拉
+  var channelSel = $("channelFilter"), channelCur = ui.channelFilter;
+  var hasUnsetChannel = state.cards.some(function(c){ return !normalizeChannel(c.channel); });
+  channelSel.innerHTML = '<option value="all">全部渠道</option>' +
+    knownChannels().map(function(name){
+      return '<option value="' + channelFilterValue(name) + '">' + esc(name) + '</option>';
+    }).join("") +
+    (hasUnsetChannel && hasChannel ? '<option value="__unset__">未设置渠道</option>' : "");
+  channelSel.value = Array.prototype.some.call(channelSel.options, function(o){ return o.value === channelCur; }) ? channelCur : "all";
+  ui.channelFilter = channelSel.value;
   // 面额筛选下拉
   var sel = $("denomFilter"), cur = ui.denomFilter;
   var opts = '<option value="all">全部面额</option>' + gs.map(function(g){
@@ -1224,7 +1338,9 @@ function filteredCards(){
   return sortedCards().filter(function(c){
     if (ui.statusFilter !== "all" && c.status !== ui.statusFilter) return false;
     if (ui.denomFilter !== "all" && denomKey(c.denom) !== ui.denomFilter) return false;
-    if (q && c.number.toLowerCase().indexOf(q) < 0 && c.password.toLowerCase().indexOf(q) < 0) return false;
+    if (ui.channelFilter !== "all" && channelFilterValue(c.channel) !== ui.channelFilter) return false;
+    if (q && c.number.toLowerCase().indexOf(q) < 0 && c.password.toLowerCase().indexOf(q) < 0 &&
+        channelLabel(c.channel).toLowerCase().indexOf(q) < 0) return false;
     return true;
   });
 }
@@ -1241,7 +1357,7 @@ function renderList(){
     var emptyText = "还没有库存，去「导入」页添加第一批卡。";
     if (state.cards.length){
       var extractedCount = state.cards.filter(function(c){ return c.status === "extracted"; }).length;
-      emptyText = (ui.statusFilter === "available" && !ui.search.trim() && ui.denomFilter === "all" && extractedCount)
+      emptyText = (ui.statusFilter === "available" && !ui.search.trim() && ui.denomFilter === "all" && ui.channelFilter === "all" && extractedCount)
         ? "没有未提取的卡，已提取 " + extractedCount + " 张在「已提取」栏。"
         : "没有符合条件的卡。";
     }
@@ -1255,12 +1371,14 @@ function renderList(){
       '<span class="status ' + c.status + '">' + (isAvail ? "未提取" : "已提取") + '</span></div>' +
       '<div class="kv"><span class="k">卡号</span><span class="v">' + esc(c.number) + '</span></div>' +
       '<div class="kv"><span class="k">卡密</span><span class="v">' + (isAvail ? "••••••" : esc(c.password)) + '</span></div>' +
+      (normalizeChannel(c.channel) ? '<div class="kv"><span class="k">渠道</span><span class="v">' + esc(normalizeChannel(c.channel)) + '</span></div>' : '') +
       (isAvail ? '' : '<div class="kv time"><span class="k">提取时间</span><span class="v">' + formatCardExtractedAt(c.extractedAt) + '</span></div>') +
       '<div class="actions">' +
       (isAvail
         ? '<button class="btn small accent-soft" data-action="extract-one" data-id="' + c.id + '">提取这张</button>'
         : '<button class="btn small" data-action="restore" data-id="' + c.id + '">恢复未提取</button>') +
       '<button class="btn small" data-action="edit-denom" data-id="' + c.id + '">' + (c.denom == null ? "补面额" : "改面额") + '</button>' +
+      '<button class="btn small" data-action="edit-channel" data-id="' + c.id + '">' + (normalizeChannel(c.channel) ? "改渠道" : "设渠道") + '</button>' +
       '<button class="btn small danger" data-action="delete" data-id="' + c.id + '">删除</button>' +
       '</div></div>';
   }).join("");
@@ -1374,7 +1492,16 @@ function parseImport(){
   });
   return { valid: valid, dupExisting: dupExisting, dupBatch: dupBatch, errors: errors, hasText: !!text.trim() };
 }
+function renderChannelChips(){
+  var current = normalizeChannel($("channelInput").value);
+  $("channelChips").innerHTML =
+    '<button class="chip' + (!current ? " on" : "") + '" data-channel-chip="">不设置</button>' +
+    knownChannels().map(function(name){
+      return '<button class="chip' + (current === name ? " on" : "") + '" data-channel-chip="' + esc(name) + '">' + esc(name) + '</button>';
+    }).join("");
+}
 function renderImport(){
+  renderChannelChips();
   $("batchDenoms").innerHTML =
     '<button class="chip' + (ui.batchDenomTouched && ui.batchDenom == null ? " on" : "") + '" data-batch-denom="unset">不设置</button>' +
     PRESETS.map(function(p){
@@ -1400,6 +1527,8 @@ function renderImport(){
       return esc(denomLabel(g.denom)) + " × " + g.count + "张";
     });
     html += '<div class="denom-breakdown">按面额：' + parts.join(" · ") + '</div>';
+    var importChannel = normalizeChannel($("channelInput").value);
+    if (importChannel) html += '<div class="denom-breakdown">进货渠道：' + esc(importChannel) + '（本批 ' + r.valid.length + ' 张）</div>';
   }
   if (r.dupExisting || r.dupBatch){
     html += '<p class="hint">重复卡号：库存已有 ' + r.dupExisting + ' 张，本次粘贴内重复 ' + r.dupBatch + ' 张，都会跳过。</p>';
@@ -1443,13 +1572,14 @@ function exportFileDate(date){
   return d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate());
 }
 function buildTxtExport(cards){
-  var lines = ["卡号\t卡密\t面额\t状态\t导入时间\t提取时间"];
+  var lines = ["卡号\t卡密\t面额\t状态\t渠道\t导入时间\t提取时间"];
   cards.forEach(function(c){
     lines.push([
       String(c.number == null ? "" : c.number),
       String(c.password == null ? "" : c.password),
       c.denom == null ? "未设面额" : String(c.denom),
       c.status === "extracted" ? "已提取" : "未提取",
+      normalizeChannel(c.channel) || "",
       formatExportDateTime(c.createdAt),
       formatExportDateTime(c.extractedAt)
     ].join("\t"));
@@ -1589,13 +1719,14 @@ function buildXlsxBytesFromRows(headers, rowsData, widths, sheetName){
 }
 function buildXlsxBytes(cards){
   return buildXlsxBytesFromRows(
-    ["卡号", "卡密", "面额", "状态", "导入时间", "提取时间"],
+    ["卡号", "卡密", "面额", "状态", "渠道", "导入时间", "提取时间"],
     cards.map(function(c){
       return [String(c.number), String(c.password), c.denom == null ? "未设面额" : Number(c.denom),
         c.status === "extracted" ? "已提取" : "未提取",
+        normalizeChannel(c.channel) || "",
         formatExportDateTime(c.createdAt), formatExportDateTime(c.extractedAt)];
     }),
-    [24, 18, 12, 12, 21, 21], "猫享卡库存");
+    [24, 18, 12, 12, 16, 21, 21], "猫享卡库存");
 }
 function buildStocktakeXlsxBytes(snapshot, actualByKey){
   var diff = calcStocktakeDiff(snapshot.rows, actualByKey);
@@ -2277,6 +2408,7 @@ $("statusSeg").addEventListener("click", function(e){
   ui.statusFilter = b.dataset.status; resetListPage(); renderStats(); renderList();
 });
 $("denomFilter").addEventListener("change", function(e){ ui.denomFilter = e.target.value; resetListPage(); renderList(); });
+$("channelFilter").addEventListener("change", function(e){ ui.channelFilter = e.target.value; resetListPage(); renderList(); });
 $("groupToggle").addEventListener("click", function(){
   ui.groupExpanded = !ui.groupExpanded;
   saveUiPrefs();
@@ -2352,6 +2484,11 @@ $("cardList").addEventListener("click", function(e){
     ui.editCardId = card.id; ui.editDenom = card.denom;
     $("editCustomDenom").value = "";
     renderEditDenoms(); openSheet("denomOverlay");
+  } else if (b.dataset.action === "edit-channel"){
+    ui.editChannelCardId = card.id;
+    $("editChannelInput").value = normalizeChannel(card.channel) || "";
+    renderEditChannelChips(); openSheet("channelOverlay");
+    setTimeout(function(){ $("editChannelInput").focus(); }, 260);
   } else if (b.dataset.action === "delete"){
     var deleteTail = card.number.length > 4 ? card.number.slice(-4) : card.number;
     askConfirm("删除这张卡？",
@@ -2407,6 +2544,37 @@ $("saveDenomBtn").addEventListener("click", function(){
   closeSheet("denomOverlay"); renderAll();
 });
 
+
+function renderEditChannelChips(){
+  var current = normalizeChannel($("editChannelInput").value);
+  $("editChannelChips").innerHTML =
+    '<button class="chip' + (!current ? " on" : "") + '" data-edit-channel-chip="">不设置</button>' +
+    knownChannels().map(function(name){
+      return '<button class="chip' + (current === name ? " on" : "") + '" data-edit-channel-chip="' + esc(name) + '">' + esc(name) + '</button>';
+    }).join("");
+}
+$("editChannelChips").addEventListener("click", function(e){
+  var b = e.target.closest("[data-edit-channel-chip]"); if (!b) return;
+  $("editChannelInput").value = b.dataset.editChannelChip || "";
+  renderEditChannelChips();
+});
+$("editChannelInput").addEventListener("input", renderEditChannelChips);
+$("saveChannelBtn").addEventListener("click", function(){
+  var card = findCard(ui.editChannelCardId); if (!card) return;
+  var previous = normalizeChannel(card.channel);
+  var next = normalizeChannel($("editChannelInput").value);
+  card.channel = next;
+  if (save()){
+    rememberChannel(next);
+    if (previous !== next){
+      recordLog("改渠道", [card], channelLabel(previous) + " → " + channelLabel(next));
+    }
+    toast(next ? "渠道已保存：" + next : "渠道已清除");
+  } else {
+    card.channel = previous;
+  }
+  closeSheet("channelOverlay"); renderAll();
+});
 
 /* 回收站操作 */
 function restoreFromRecycle(ids, isBulk){
@@ -2964,6 +3132,12 @@ $("ocrCancelBtn").addEventListener("click", function(){
   else { finishOcr(); setOcrStatus("已取消识别。", null); }
 });
 $("customDenom").addEventListener("input", renderImport);
+$("channelInput").addEventListener("input", renderImport);
+$("channelChips").addEventListener("click", function(e){
+  var b = e.target.closest("[data-channel-chip]"); if (!b) return;
+  $("channelInput").value = b.dataset.channelChip || "";
+  renderImport();
+});
 $("batchDenoms").addEventListener("click", function(e){
   var b = e.target.closest("[data-batch-denom]"); if (!b) return;
   ui.batchDenomTouched = true;
@@ -2974,8 +3148,10 @@ $("importBtn").addEventListener("click", function(){
   var r = parseImport();
   if (!r.valid.length){ toast("没有可导入的卡"); return; }
   var now = new Date().toISOString();
+  var importChannel = normalizeChannel($("channelInput").value);
   var addedCards = r.valid.map(function(v){
     return { id: uid(), number: v.number, password: v.password, denom: v.denom,
+      channel: importChannel,
       status: "available", seq: state.nextSeq++, createdAt: now, extractedAt: null };
   });
   state.cards = state.cards.concat(addedCards);
@@ -2983,7 +3159,9 @@ $("importBtn").addEventListener("click", function(){
     state.cards = state.cards.slice(0, state.cards.length - addedCards.length);
     renderAll(); return;
   }
+  rememberChannel(importChannel);
   recordLog("导入", addedCards,
+    (importChannel ? "渠道：" + importChannel + ((r.dupExisting + r.dupBatch || r.errors.length) ? "；" : "") : "") +
     (r.dupExisting + r.dupBatch ? "跳过重复 " + (r.dupExisting + r.dupBatch) + " 张" : "") +
     (r.errors.length ? (r.dupExisting + r.dupBatch ? "；" : "") + "格式错误 " + r.errors.length + " 行未导入" : ""));
   if (navigator.vibrate) navigator.vibrate(12);
@@ -3006,8 +3184,8 @@ $("exportTxtBtn").addEventListener("click", function(){ exportInventory("txt"); 
 
 /* 设置：备份 */
 function backupCardPayload(c){
-  return { number: c.number, password: c.password, denom: c.denom, status: c.status,
-    seq: c.seq, createdAt: c.createdAt, extractedAt: c.extractedAt };
+  return { number: c.number, password: c.password, denom: c.denom, channel: normalizeChannel(c.channel),
+    status: c.status, seq: c.seq, createdAt: c.createdAt, extractedAt: c.extractedAt };
 }
 $("exportBtn").addEventListener("click", function(){
   recordLog("备份导出", state.cards.concat(recycle),
@@ -3041,6 +3219,7 @@ $("backupFile").addEventListener("change", function(e){
         var d = (c.denom == null || c.denom === "") ? null : Number(c.denom);
         return { number: String(c.number), password: String(c.password),
           denom: (d != null && isFinite(d) && d > 0) ? d : null,
+          channel: normalizeChannel(c.channel),
           status: c.status === "extracted" ? "extracted" : "available",
           createdAt: c.createdAt || null, extractedAt: c.extractedAt || null,
           deletedAt: c.deletedAt || null };
@@ -3075,6 +3254,7 @@ function applyBackup(overwrite){
     if (existing[v.number]){ skipped++; return; }
     existing[v.number] = true; added++;
     var newCard = { id: uid(), number: v.number, password: v.password, denom: v.denom,
+      channel: normalizeChannel(v.channel),
       status: v.status, seq: state.nextSeq++, createdAt: v.createdAt || now, extractedAt: v.extractedAt };
     state.cards.push(newCard); addedCards.push(newCard);
   });
@@ -3082,6 +3262,7 @@ function applyBackup(overwrite){
     if (existing[v.number]){ skippedRecycle++; return; }
     existing[v.number] = true; addedRecycle++;
     var newRecycleCard = { id: uid(), number: v.number, password: v.password, denom: v.denom,
+      channel: normalizeChannel(v.channel),
       status: v.status, seq: state.nextSeq++, createdAt: v.createdAt || now,
       extractedAt: v.extractedAt, deletedAt: v.deletedAt || now };
     recycle.push(newRecycleCard); addedRecycleCards.push(newRecycleCard);
@@ -3089,6 +3270,7 @@ function applyBackup(overwrite){
   recycle = purgeExpiredRecycle(recycle, Date.now(), RECYCLE_RETENTION_MS);
   ui.pendingBackup = null;
   closeSheet("backupOverlay");
+  addedCards.concat(addedRecycleCards).forEach(function(c){ rememberChannel(c.channel); });
   if (persistInventoryAndRecycle(prevCards, prevRecycle, prevSeq)){
     if (pending.log){
       opLog = overwrite ? capLogEntries(pending.log.slice()) : mergeLogEntries(opLog, pending.log);
@@ -3303,7 +3485,7 @@ $("installBtn").addEventListener("click", function(){
 });
 
 /* Service Worker：离线缓存应用外壳，不碰库存数据；联网时自动更新到新版 */
-var APP_VERSION = "v14";
+var APP_VERSION = "v15";
 var swRegistration = null;
 var swHadController = ("serviceWorker" in navigator) && !!navigator.serviceWorker.controller;
 var swReloading = false;
@@ -3421,6 +3603,7 @@ document.addEventListener("touchmove", function(e){
 }, { passive: false });
 
 loadUiPrefs();
+loadChannels();
 load();
 loadRecycle();
 loadLog();
