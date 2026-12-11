@@ -94,6 +94,7 @@ select{flex:1;min-width:0;background:var(--surface);border:1px solid var(--line)
 .kv .k{color:var(--muted);white-space:nowrap}.kv .v{font-weight:700;min-width:0;overflow-wrap:anywhere;word-break:break-all;text-align:right;font-variant-numeric:tabular-nums}
 .kv.time .v{font-weight:600;color:var(--muted);font-size:.94rem}
 .actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.card-item .actions{justify-content:flex-end}
 .btn{border:0;border-radius:14px;padding:12px 16px;min-height:48px;font-weight:750;background:var(--surface2);color:var(--text)}
 .btn.primary{background:var(--accent);color:#fff;width:100%;font-size:1.08rem;min-height:56px;border-radius:16px}
 .btn.primary:disabled{opacity:.42;cursor:not-allowed}
@@ -166,7 +167,7 @@ textarea:focus,.search:focus,select:focus,input:focus{outline:2px solid var(--ac
 .recycle-entry{width:100%;margin-top:12px}
 .segmented.four{grid-template-columns:repeat(4,1fr)}
 .segmented.two{grid-template-columns:1fr 1fr}
-.more-actions{display:flex;flex-wrap:wrap;gap:9px;width:100%}
+.more-actions{display:flex;flex-wrap:wrap;gap:9px;width:100%;justify-content:flex-end}
 .more-actions[hidden]{display:none}
 .filter-toggle{width:100%;display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px;text-align:left}
 .filter-toggle[aria-expanded="false"] .chevron{transform:rotate(-90deg)}
@@ -3732,7 +3733,7 @@ $("installBtn").addEventListener("click", function(){
 });
 
 /* Service Worker：离线缓存应用外壳，不碰库存数据；联网时自动更新到新版 */
-var APP_VERSION = "v18";
+var APP_VERSION = "v19";
 var swRegistration = null;
 var swHadController = ("serviceWorker" in navigator) && !!navigator.serviceWorker.controller;
 var swReloading = false;
