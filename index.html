@@ -263,6 +263,11 @@ select{flex:1;min-width:0;background:var(--surface);border:.5px solid var(--line
 .import-add-btn[hidden]{display:none}
 .field-label{font-weight:750;letter-spacing:-.012em;margin:19px 0 10px}
 .field-label:first-child{margin-top:0}
+.import-text-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:19px 0 10px}
+.import-text-head .field-label{margin:0;min-width:0}
+.import-copy-btn{flex:0 0 auto;border-radius:999px;min-height:44px;padding:9px 16px}
+.import-copy-btn:disabled{opacity:.38;cursor:not-allowed;box-shadow:none}
+.import-copy-btn:disabled:active{transform:none}
 
 /* ===== 输入框 ===== */
 textarea{width:100%;min-height:190px;resize:vertical;border:.5px solid var(--line);border-radius:17px;
@@ -552,7 +557,10 @@ body.locked>*:not(#lockScreen){pointer-events:none!important}
         </div>
       </div>
       <p class="hint">图片只在本机识别、不上传；可多选（最多 20 张），结果填入下方输入框，请核对每一位数字后再导入。</p>
-      <div class="field-label">批量粘贴卡号卡密</div>
+      <div class="import-text-head">
+        <div class="field-label">批量粘贴卡号卡密</div>
+        <button class="btn small accent-soft import-copy-btn" id="copyImportBtn" type="button" disabled>复制全部</button>
+      </div>
       <textarea id="importText" placeholder="可按面额分段粘贴，例如：&#10;面值100&#10;1111111111111111 111111&#10;2222222222222222 222222&#10;面值200&#10;3333333333333333 333333"></textarea>
       <p class="hint">支持「面值100」等分段标题；第三列面额优先于标题，整批面额只作兜底。</p>
       <button class="btn import-more-toggle" id="importMoreToggle" type="button" aria-expanded="false" aria-controls="importMorePanel"><span id="importMoreSummary">更多选项（整批面额 / 渠道）</span><span class="collapse-meta"><span id="importMoreToggleLabel">展开</span><span class="chevron" aria-hidden="true">⌄</span></span></button>
@@ -2064,7 +2072,15 @@ function renderChannelChips(){
       return '<button class="chip' + (current === name ? " on" : "") + '" data-channel-chip="' + esc(name) + '">' + esc(name) + '</button>';
     }).join("");
 }
+function importCopyLineCount(text){
+  return String(text || "").split(/\r?\n/).filter(function(line){ return line.trim(); }).length;
+}
+function updateImportCopyBtn(){
+  var btn = $("copyImportBtn");
+  if (btn) btn.disabled = !$("importText").value.trim();
+}
 function renderImport(){
+  updateImportCopyBtn();
   var importMoreSummary = $("importMoreSummary");
   if (importMoreSummary) importMoreSummary.textContent =
     importMoreSummaryText(batchDenomValue(), $("channelInput").value);
@@ -2375,7 +2391,9 @@ function copyText(text, msg){
     var ta = document.createElement("textarea");
     ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0";
     document.body.appendChild(ta); ta.select();
-    try{ document.execCommand("copy"); done(); }catch(e){ toast("复制失败，请长按手动复制"); }
+    var ok = false;
+    try{ ok = document.execCommand("copy"); }catch(e){}
+    if (ok) done(); else toast("复制失败，请长按手动复制");
     document.body.removeChild(ta);
   }
 }
@@ -3850,6 +3868,13 @@ $("importText").addEventListener("input", function(){
   /* 手动清空输入框时一并关掉识别结果面板，避免缩略图一直留着 */
   if (!ocrRunning && !$("importText").value.trim() && !$("ocrPreview").hidden) clearOcrPanel();
 });
+/* 复制输入框全部内容（识别结果不导入时可直接拷走）；不导入、不清空输入框和识别面板 */
+$("copyImportBtn").addEventListener("click", function(){
+  var text = $("importText").value;
+  if (!text.trim()) return;
+  if (navigator.vibrate) navigator.vibrate(12);
+  copyText(text, "已复制 " + importCopyLineCount(text) + " 行，可粘贴到其他地方");
+});
 $("ocrToggleBtn").addEventListener("click", function(){ setOcrCollapsed(!ocrPanelCollapsed); });
 $("ocrClearBtn").addEventListener("click", clearOcrPanel);
 $("ocrCameraBtn").addEventListener("click", function(){ $("ocrCameraInput").click(); });
@@ -4260,7 +4285,7 @@ $("installBtn").addEventListener("click", function(){
 });
 
 /* Service Worker：离线缓存应用外壳，不碰库存数据；联网时自动更新到新版 */
-var APP_VERSION = "v24";
+var APP_VERSION = "v25";
 var swRegistration = null;
 var swHadController = ("serviceWorker" in navigator) && !!navigator.serviceWorker.controller;
 var swReloading = false;
